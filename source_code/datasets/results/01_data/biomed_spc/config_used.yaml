@@ -1,0 +1,93 @@
+# ── config/session.yaml ──
+# Every tunable number (MASTERPLAN P3). Fixed after session 1 (section 11); any change needs Sponsor approval.
+# Flat key list (no nesting). Each comment names the MASTERPLAN source and the assumption it relies on.
+
+# ── MASTERPLAN section 8: variable dictionary (config rows) ──────────────────
+
+# Acquisition (flow 7.2)
+eeg_sampling_rate_hz: 500        # §8, §4; ASSUMPTION A23 → Documentation/ASSUMPTIONS.md#a23; default pending Sponsor decision (MASTERPLAN §17)
+emg_sampling_rate_hz: 1000       # §8, §4; ASSUMPTION A07 → Documentation/ASSUMPTIONS.md#a07; default pending Sponsor decision (MASTERPLAN §17)
+eeg_channel_names: [FC3, FC1, FC2, FC4, C5, C3, C1, Cz, C2, C4, C6, CP3, CP1, CPz, CP2, CP4]  # §8, §4; ASSUMPTION A23 → Documentation/ASSUMPTIONS.md#a23; ASSUMPTION A25 → Documentation/ASSUMPTIONS.md#a25; default pending Sponsor decision (MASTERPLAN §17)
+
+# Filters (flows 7.3, 7.5)
+notch_freq_hz: 50                # §8
+notch_quality_factor: 30         # §8
+eeg_bandpass_freq_hz: [4, 40]    # §8
+emg_bandpass_freq_hz: [20, 450]  # §8; ASSUMPTION A07 → Documentation/ASSUMPTIONS.md#a07
+filter_order: 4                  # §8
+
+# EEG artefact flags (flow 7.3; §9 "Artefact")
+eeg_flat_sd_uv: 0.5              # §8; ASSUMPTION A06 → Documentation/ASSUMPTIONS.md#a06
+eeg_artefact_amplitude_uv: 100   # §8; ASSUMPTION A06 → Documentation/ASSUMPTIONS.md#a06
+
+# Sliding windows (§10)
+eeg_window_length_s: 0.5         # §8, §10; ASSUMPTION A22 → Documentation/ASSUMPTIONS.md#a22
+emg_window_length_s: 0.25        # §8, §10
+activity_step_s: 0.125           # §8, §10
+fatigue_window_length_s: 1.0     # §8, §10
+fatigue_step_s: 0.5              # §8, §10
+
+# EEG decoder: FBCSP (flow 7.4)
+fbcsp_bands_freq_hz: [[4, 8], [8, 12], [12, 16], [16, 20], [20, 24], [24, 28], [28, 32], [32, 36], [36, 40]]  # §8
+csp_filters_per_end: 2           # §8
+selected_feature_count: 8        # §8
+
+# Fatigue branch (flow 7.6)
+knn_neighbour_count: 5           # §8; ASSUMPTION A11 → Documentation/ASSUMPTIONS.md#a11
+distance_epsilon: 0.01           # §8; ASSUMPTION A11 → Documentation/ASSUMPTIONS.md#a11
+level_cutoff_low: 0.33           # §8, §9; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+level_cutoff_high: 0.66          # §8, §9; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+
+# Fusion and decision (flow 7.7)
+alpha_intercept: 0.2             # §8, §9 (Eq. 4); ASSUMPTION A16 → Documentation/ASSUMPTIONS.md#a16
+alpha_slope: 0.6                 # §8, §9 (Eq. 4); ASSUMPTION A16 → Documentation/ASSUMPTIONS.md#a16
+eeg_fallback_accuracy_min: 0.60  # §8, §9; ASSUMPTION A20 → Documentation/ASSUMPTIONS.md#a20
+vote_window_count: 3             # §8, §10
+
+# Onset coupling (flow 7.9; §9 "EMG onset", "ERD onset")
+emg_onset_sd_multiplier: 3       # §8, §9
+emg_onset_min_duration_s: 0.05   # §8, §9
+erd_onset_drop_fraction: 0.30    # §8, §9; ASSUMPTION A08 → Documentation/ASSUMPTIONS.md#a08
+
+# Protocol and live limits (§9, §11)
+impedance_max_kohm: 10           # §8, §9, §11; ASSUMPTION A03 → Documentation/ASSUMPTIONS.md#a03
+borg_stop_rating: 8              # §8, §9, §11; Borg 7 = high but acceptable, stop at 8 (Sponsor, M1); ASSUMPTION A14 → Documentation/ASSUMPTIONS.md#a14
+max_latency_ms: 500              # §8, §9, §10; ASSUMPTION A22 → Documentation/ASSUMPTIONS.md#a22
+
+# ── MASTERPLAN section 9: conditions, thresholds and decision rules ──────────
+emg_min_sampling_rate_hz: 1000             # §9 "EMG rate check"; ASSUMPTION A07 → Documentation/ASSUMPTIONS.md#a07
+borg_low_band_ratings: [0, 3]              # §9 "Training labels"; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+borg_moderate_band_ratings: [4, 6]         # §9 "Training labels"; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+borg_high_band_ratings: [7, 10]            # §9 "Training labels"; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+fatigue_label_low: 0.0                     # §9, §8 fatigue_label; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+fatigue_label_moderate: 0.5                # §9, §8 fatigue_label; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+fatigue_label_high: 1.0                    # §9, §8 fatigue_label; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+alternative_level_cutoffs_low_high: [[0.40, 0.70], [0.25, 0.75]]  # §9 "Alternative cut-offs"; ASSUMPTION A13 → Documentation/ASSUMPTIONS.md#a13
+
+# ── MASTERPLAN sections 4 and 7: sites and flow constants ────────────────────
+erd_channel_name: C3                       # §4 (right arm → contralateral C3); ASSUMPTION A24 → Documentation/ASSUMPTIONS.md#a24
+count_threshold_rest_sd_multiplier: 3      # §7.5, §8 count_threshold_uv (T = 3 × rest SD)
+fatigue_slope_repetition_count: 10         # §8 fatigue_slope_per_rep (last 10 reps); ASSUMPTION A17 → Documentation/ASSUMPTIONS.md#a17
+
+# ── MASTERPLAN section 10: sliding windows ───────────────────────────────────
+fatigue_display_vote_count: 3              # §10 "Fatigue display", §7.6
+welch_segment_length_samples: 256          # §10 "Fatigue features"; ASSUMPTION A04 → Documentation/ASSUMPTIONS.md#a04
+eeg_window_length_candidates_s: [0.25, 0.5]  # §10 "EEG decoder" (tested on session 1); ASSUMPTION A22 → Documentation/ASSUMPTIONS.md#a22
+
+# ── MASTERPLAN section 11: experiment protocol and constants ─────────────────
+baseline_rest_duration_s: 90               # §11 protocol step 2; ASSUMPTION A02 → Documentation/ASSUMPTIONS.md#a02
+calibration_trial_count: 40                # §11 protocol step 3
+fatigue_set_repetition_count: 10           # §11 protocol step 4; ASSUMPTION A01 → Documentation/ASSUMPTIONS.md#a01
+recovery_rest_durations_min: [1, 2, 5]     # §11 protocol step 5; ASSUMPTION A18 → Documentation/ASSUMPTIONS.md#a18
+recovery_test_set_repetition_count: 5      # §11 protocol step 5; ASSUMPTION A18 → Documentation/ASSUMPTIONS.md#a18
+
+# ── MASTERPLAN section 2: deliverables ───────────────────────────────────────
+dominance_fixed_alpha: 0.5                 # §2 (fixed-α comparison); ASSUMPTION A16 → Documentation/ASSUMPTIONS.md#a16
+
+# ── make_m1_figures.py display choices (plots only, not pipeline settings) ──
+epoch_window_s: [-2.0, 4.0]
+reference_window_s: [-1.5, -0.25]
+movement_window_s: [0.5, 2.5]
+mu_band_hz: [8.0, 12.0]
+beta_band_hz: [13.0, 30.0]
+power_smoothing_s: 0.25

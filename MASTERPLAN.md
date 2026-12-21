@@ -950,7 +950,7 @@ Each milestone runs the five phases of P1 (Identify → Design → Validate → 
 | M10 | Database and lifetime report | source_code/report/ | Twin Engineer, Signal QA Engineer, Evaluation Scientist | Report regenerates identically from the database; checker rejects an altered number | Report produced from the database |
 | S1–S4 | Stretch (after M10) | Training sequence (S1), Remotion video (S2), feedback report (S3), camera rep counting (S4) | as needed | per item | User approves each one |
 
-**Status:** M0 done 2026-12-20 (132 tests pass). M1–M10 and S1–S4 open.
+**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)). M2–M10 and S1–S4 open.
 
 ## 14. Validation check per stage
 
