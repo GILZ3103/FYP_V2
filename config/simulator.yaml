@@ -1,0 +1,47 @@
+# Simulator numbers (MASTERPLAN section 5, dataset 1; P3). Approved at M1 G1: simulator numbers live here,
+# not in session.yaml. Protocol constants already in session.yaml (baseline_rest_duration_s,
+# calibration_trial_count, fatigue_set_repetition_count, recovery_rest_durations_min,
+# recovery_test_set_repetition_count, borg_stop_rating, rates, channel names) are read from there, never repeated.
+# Simulated data proves the code, not the method (development check only).
+# Flat key list (no nesting except the two ERD weight maps). Loaded by source_code/datasets/simulator/simulator_config.py.
+
+simulator_random_seed: 20261220            # default seed; simulate_session(random_seed=...) overrides it
+
+# ── Protocol timing not fixed by MASTERPLAN section 11 ───────────────────────
+calibration_rest_duration_range_s: [2.0, 4.0]  # §11 step 3 "random rest lengths": uniform in this range
+calibration_cue_duration_s: 3.0            # one calibration cue (rest / flexion / extension) held this long
+flexion_phase_duration_s: 1.0              # §11 step 4 metronome pace: one repetition = flexion phase + extension phase
+extension_phase_duration_s: 1.0
+inter_set_rest_duration_s: 10.0            # rest after each fatigue set (Borg rating); also the closing rest of the session
+fatigue_set_max_count: 15                  # guard: the fatigue block ends here even if Borg never reaches borg_stop_rating
+
+# ── True fatigue curve F(t) ───────────────────────────────────────────────────
+# ASSUMPTION A26 → Documentation/ASSUMPTIONS.md#a26
+fatigue_rise_time_constant_s: 80.0         # loaded work: F → 1 as 1 - (1 - F0) exp(-t / tau)
+fatigue_recovery_time_constant_s: 180.0    # rest: F → 0 as F0 exp(-t / tau)
+# Simulated Borg (always honest) uses the level cut-offs and Borg bands in session.yaml:
+# F < 0.33 → Borg 0–3, 0.33 ≤ F < 0.66 → 4–6, F ≥ 0.66 → 7–10 (fatigue_curve.borg_rating_from_fatigue; A12, A13).
+
+# ── EMG fatigue model (healthy adult, A19) ────────────────────────────────────
+# ASSUMPTION A27 → Documentation/ASSUMPTIONS.md#a27
+emg_active_rms_uv: 50.0                    # RMS of the active muscle when fresh (biceps in flexion, triceps in extension)
+emg_baseline_rms_uv: 2.0                   # RMS of the resting-muscle noise floor
+emg_active_band_freq_hz: [30, 150]         # flat band of the fresh burst (MDF 90 Hz); both edges scale by (1 - mdf_drop_fraction × F)
+emg_baseline_band_freq_hz: [20, 450]       # band of the noise floor
+mdf_drop_fraction: 0.4                     # spectral compression at F = 1 (MNF/MDF fall; about 26 % at Borg 7; A8)
+rms_rise_fraction: 0.5                     # amplitude rise at F = 1: RMS × (1 + rms_rise_fraction × F) (A8)
+
+# ── EEG model ─────────────────────────────────────────────────────────────────
+# ASSUMPTION A28 → Documentation/ASSUMPTIONS.md#a28 ; ASSUMPTION A08 → Documentation/ASSUMPTIONS.md#a08
+eeg_background_rms_uv: 5.0                 # 1/f background, every channel
+mu_rhythm_band_freq_hz: [8, 12]            # mu rhythm (~10 Hz)
+beta_rhythm_band_freq_hz: [16, 24]         # beta rhythm (~20 Hz)
+mu_rhythm_rms_uv: 8.0
+beta_rhythm_rms_uv: 4.0
+erd_depth_fraction: 0.5                    # rhythm amplitude drop at a weight-1 site during movement when fresh
+erd_fatigue_gain: 0.5                      # depth × (1 + erd_fatigue_gain × F); depth × (1 + gain) must stay <= 1
+# Per-site ERD weight (0-1) by name. Both strongest at C3 (A24); flexion leans frontal (FC), extension posterior (CP).
+erd_spatial_weights_flexion: {FC3: 0.9, FC1: 0.7, FC2: 0.2, FC4: 0.1, C5: 0.5, C3: 1.0, C1: 0.6, Cz: 0.3,
+                              C2: 0.1, C4: 0.1, C6: 0.0, CP3: 0.2, CP1: 0.1, CPz: 0.1, CP2: 0.0, CP4: 0.0}
+erd_spatial_weights_extension: {FC3: 0.2, FC1: 0.1, FC2: 0.0, FC4: 0.0, C5: 0.6, C3: 1.0, C1: 0.5, Cz: 0.3,
+                                C2: 0.1, C4: 0.1, C6: 0.0, CP3: 0.9, CP1: 0.7, CPz: 0.3, CP2: 0.1, CP4: 0.0}
