@@ -1,0 +1,24 @@
+# Raw data: never commit (shared rule; MASTERPLAN section 12)
+recordings/*
+!recordings/.gitkeep
+*.xdf
+*.edf
+*.bdf
+*.gdf
+# Large binary outputs inside stage results/ folders: regenerated, never committed
+*.npy
+*.npz
+*.fif
+*.pkl
+# Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# Secrets (API keys, M10 LLM provider)
+.env
+.env.*
+# Local tool settings
+.claude/settings.local.json

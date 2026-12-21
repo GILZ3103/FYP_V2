@@ -1,0 +1,11 @@
+# Python >= 3.11 (MASTERPLAN section 11). Pinned to the versions in .venv.
+# pylsl (file replay) and mne (dataset loaders) added in M1; matplotlib for M1 evaluation plots.
+# PySide6 + pyqtgraph in M9 (open decision, MASTERPLAN section 17).
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.10.0
+PyYAML==6.0.5
+pytest==9.2.0
+pylsl==1.20.1
+mne==1.13.2
+matplotlib==3.11.2
