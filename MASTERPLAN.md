@@ -1,7 +1,7 @@
 # MASTERPLAN: EEG–EMG Hybrid Digital Twin for Elbow Flexion–Extension Recognition and Fatigue Level Classification
 
 **Status:** approved plan, ready to build (2026-12-20). **This file is the single source of truth for every build session.**
-Related: [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) (assumption log) · [docs/AGENT_ROLES.md](docs/AGENT_ROLES.md) (locked agent prompts) · FYP plan doc: https://claude.ai/artifact/DjYZKzLEJHskgAheoXSzEL · Fatigue model doc: https://claude.ai/artifact/8CBd4C9tLySVzZomuqpGh3
+Related: [Documentation/ASSUMPTIONS.md](Documentation/ASSUMPTIONS.md) (assumption log) · [Documentation/AGENT_ROLES.md](Documentation/AGENT_ROLES.md) (locked agent prompts) · FYP plan doc: https://claude.ai/artifact/DjYZKzLEJHskgAheoXSzEL · Fatigue model doc: https://claude.ai/artifact/8CBd4C9tLySVzZomuqpGh3
 
 ## Contents
 1. [Project summary](#1-project-summary)
@@ -50,30 +50,42 @@ Five deliverables are core and three are stretch goals; the core set alone makes
 These rules bind every build session.
 
 ### P1. Multi-agent workflow
-Every milestone runs: **Supervisor → Planner → Builder(s) → Evaluator → Verifier → Documenter → Supervisor sign-off**. Agents are spawned only when a step needs them. Independent folders (e.g. `src/eeg/` and `src/emg/`) are built in parallel; dependent steps run in order.
+The build team is organised around the parts of this system, like a small biomedical device company. The user is the **Project Sponsor** (final authority); the main session is the **Product Manager (PM)**. Each engineer owns one part of the system (its folders are fixed in the ownership map of [Documentation/AGENT_ROLES.md](Documentation/AGENT_ROLES.md)). Every milestone runs five phases, each with one owner and one exit gate: **Identify → Design → Validate → Evaluate → Refine**. Agents are spawned only when a phase needs them. Folders with different owners are built in parallel; dependent steps run in order. Every file or folder change gets a timestamped row in [Documentation/LOGS.md](Documentation/LOGS.md).
 
-| Role | Agent | Does | Hands off when |
+| Role | Agent | Owns |
+|---|---|---|
+| Product Manager | main session | Requirements, gates, MASTERPLAN.md, LOGS.md |
+| Signal-Chain Systems Engineer | `Plan` | Design spec: interfaces, config keys, windows, clocking |
+| Acquisition & Dataset Engineer | `general-purpose` | `config/`, `source_code/acquisition/`, `source_code/datasets/`, `source_code/common/` filters and windows |
+| EEG Decoding Engineer | `general-purpose` | `source_code/eeg/` (pre-filter, FBCSP, ERD, classifier) |
+| EMG Engineer | `general-purpose` | `source_code/emg/` (pre-filter, activity and fatigue features, classifier) |
+| Fatigue & Fusion Engineer | `general-purpose` | `source_code/fatigue/`, `source_code/fusion/`, `source_code/common/feature_scaling.py` |
+| Evaluation & Statistics Scientist | `general-purpose` | `source_code/evaluation/`, `source_code/coupling/`, each stage folder's `results/` subfolder; the Evaluate phase of every milestone |
+| Digital Twin & Reporting Engineer | `general-purpose` | `source_code/twin/`, `source_code/report/`, `apps/` |
+| Integration & Real-time Test Engineer | `general-purpose` | Offline, replay and live runs; latency |
+| Signal QA / Verification Engineer | `ecc:python-reviewer` + `ecc:code-reviewer` | The Validate phase of every milestone |
+| Design-History Documentation Specialist | `general-purpose` | ASSUMPTIONS.md, milestone status and links |
+
+| Phase | Owner | Output | Gate passes when |
 |---|---|---|---|
-| Supervisor | Main session | Reads this file, splits the milestone into tasks, assigns agents, approves each step, keeps this file current | Every task is verified |
-| Planner | `Plan` | Turns a milestone into file-level steps before code | Supervisor approves the step list |
-| Builder | `general-purpose` (one per independent folder) | Writes code in its own folder only, following P2–P4 | Its unit tests pass |
-| Evaluator | `ecc:tdd-guide` / `general-purpose` | Runs tests and the stage's validation check (section 14) on simulator, then public data; writes `results/` | Metrics logged |
-| Verifier | `ecc:python-reviewer` + `ecc:code-reviewer` | Checks code against this file: names, docstrings, step comments, no magic numbers, no leakage, every assumption logged | No blocking issue |
-| Executor | `general-purpose` | Runs offline pipeline and LSL replay, measures latency | Run log saved |
-| Documenter | `general-purpose` | Updates [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) and the links and status in this file | Links resolve |
+| 1. Identify | Product Manager | Requirements, each with a measurable acceptance criterion | Sponsor approves requirements + design spec (G1) |
+| 2. Design | Signal-Chain Systems Engineer → the owning engineer(s) | Design spec with requirement → file → test table; then code and unit tests (P2–P4) | Unit tests pass (G2) |
+| 3. Validate | Signal QA / Verification Engineer | pytest, section 14 check, traceability, review findings | Every requirement tested; no blocking finding (G3) |
+| 4. Evaluate | Evaluation & Statistics Scientist (+ Integration & Real-time Test Engineer in M8–M10) | Measured value and verdict per acceptance criterion; before/after evidence in each stage folder's `results/` | Every criterion has a number and a verdict (G4) |
+| 5. Refine | Product Manager; Design-History Documentation Specialist for close-out | Accept / fix / rework / re-identify per requirement; ASSUMPTIONS.md, LOGS.md and links updated | All accepted or sent back (G5) |
 
-**Agent role prompts are locked** in [docs/AGENT_ROLES.md](docs/AGENT_ROLES.md).
-- No agent and no Supervisor changes a role prompt, adds or removes a role, or changes a role's tools or scope **without stopping and asking the user first**.
+**Agent role prompts, gates and refine rules are locked** in [Documentation/AGENT_ROLES.md](Documentation/AGENT_ROLES.md).
+- No agent, the Product Manager included, changes a role prompt, adds or removes a role, or changes a role's tools or scope **without stopping and asking the Sponsor (the user) first**.
 - To ask, show the old text, the new text and the reason. Approved changes go in that file's change log.
 
-**Always stop and ask the user:**
-- before starting each milestone (show its plan);
+**Always stop and ask the Sponsor (the user):**
+- before building each milestone (show its requirements and design spec, G1);
 - on any item in [section 17](#17-open-decisions);
 - before any change to a role prompt;
 - before any deviation from this file.
 
 ### P2. Code organised by category
-Never put everything in one file. Code is split by category and sub-category ([section 12](#12-folder-layout)). Generic filters live once in `src/common/`; each signal category calls them with its own settings from `config/session.yaml`.
+Never put everything in one file. Code is split by category and sub-category ([section 12](#12-folder-layout)). Generic filters live once in `source_code/common/`; each signal category calls them with its own settings from `config/session.yaml`.
 
 ### P3. Readable names
 - No single-letter names, loop indices included: `channel_idx`, not `i`.
@@ -87,8 +99,8 @@ Never put everything in one file. Code is split by category and sub-category ([s
 
 ### P5. Validate every stage and log every assumption
 - **Validation:** each stage has one check ([section 14](#14-validation-check-per-stage)): a unit test on a known signal plus a run on simulator data.
-- **Assumption log:** every assumption goes into [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) as a row: ID | assumption | used in (relative hyperlink to the file or folder) | why | how validated | if it fails | status.
-- **In the code:** the code cites the assumption as `# ASSUMPTION A07 → docs/ASSUMPTIONS.md#a07`. A new assumption is logged before its code is merged.
+- **Assumption log:** every assumption goes into [Documentation/ASSUMPTIONS.md](Documentation/ASSUMPTIONS.md) as a row: ID | assumption | used in (relative hyperlink to the file or folder) | why | how validated | if it fails | status.
+- **In the code:** the code cites the assumption as `# ASSUMPTION A07 → Documentation/ASSUMPTIONS.md#a07`. A new assumption is logged before its code is merged.
 
 ## 4. Hardware and electrodes
 
@@ -110,7 +122,7 @@ Order of use: simulator → public elbow datasets → own recordings (later). Ga
 | 1 | Synthetic simulator | Cued rest / flexion / extension; fatiguing sets with known F(t) | EEG + EMG from the model equations | rest / flex / ext, true F, Borg derived from F | Verifying that every stage recovers known values | Proves the code, not the method; never reported as a result |
 | 2 | Biomed_SPC (Galdieri 2025), 9 subjects, https://doi.org/10.17632/zmrbzpnggr.1 | Elbow flexion and extension, right arm; active, resistive (1.4 kg), each with voluntary SMR modulation; trial = 2 s fixation, 3 s cue, 1–2 s pause | EEG 28 ch (26 named) at 250 Hz; HD-sEMG 32-electrode grid, **right biceps only**, 2000 Hz; wrist IMU 100 Hz | Flexion / extension; NASA-TLX per condition | Developing both decoders; replay-latency tests | No triceps (biceps-only EMG features; grid averaged to 1 channel); rest from fixation or pause periods; no per-window fatigue labels |
 | 3 | Kueper 2024, 8 subjects, https://doi.org/10.5281/zenodo.8345429 | Elbow flexion and extension, right arm, moved by an active orthosis that introduces torque errors | EEG 64 ch at 500 Hz; EMG 8 bipolar ch at 1000 Hz (biceps, triceps lateral and long head, flexor digitorum, both arms) | S64 flexion start, S32 extension start, S96 error | Second decoder test, with biceps **and** triceps | Orthosis-driven, so EMG is weaker; no fatigue labels |
-| 4 | Own recordings (later) | Calibration (rest / flex / ext), fatiguing sets to Borg ≥ 7, recovery sets | 16-ch EEG + 2-ch EMG ≥ 1000 Hz | rest / flex / ext; Borg CR-10 per set | **Only data that can train and test the fatigue branch, α fusion and deliverables 2–5** | After ethics approval and hardware |
+| 4 | Own recordings (later) | Calibration (rest / flex / ext), fatiguing sets to Borg ≥ 8, recovery sets | 16-ch EEG + 2-ch EMG ≥ 1000 Hz | rest / flex / ext; Borg CR-10 per set | **Only data that can train and test the fatigue branch, α fusion and deliverables 2–5** | After ethics approval and hardware |
 
 Public-data results are development checks, not project results. The paper's own data is not public; its 88.2% fatigue accuracy is a benchmark only.
 
@@ -164,7 +176,7 @@ Mode: One piece of work  (source: this masterplan)
  │ 2. ASSUMPTION                │   ← not in code; all steps below depend on it
  └──────────────┬───────────────┘
    • Rules of section 9 and constants of section 11 hold
-   • Assumptions A1-A24 (docs/ASSUMPTIONS.md)
+   • Assumptions A1-A25 (Documentation/ASSUMPTIONS.md)
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -242,21 +254,21 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 3. EEG STREAM                │   ← src/acquisition/lsl_eeg_stream.py
+ │ 3. EEG STREAM                │   ← source_code/acquisition/lsl_eeg_stream.py
  └──────────────┬───────────────┘
    • 16 channels at 500 Hz from g.Nautilus PRO (g.tec LSL app)
    Method:  pylsl StreamInlet; channel names checked against config
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. EMG STREAM                │   ← src/acquisition/lsl_emg_stream.py
+ │ 4. EMG STREAM                │   ← source_code/acquisition/lsl_emg_stream.py
  └──────────────┬───────────────┘
    • 2 bipolar channels (biceps, triceps) at >= 1000 Hz
    Method:  pylsl StreamInlet; rate checked >= 1000 Hz or stop
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. MARKERS                   │   ← src/acquisition/lsl_markers.py
+ │ 5. MARKERS                   │   ← source_code/acquisition/lsl_markers.py
  └──────────────┬───────────────┘
    • Cue (rest / flexion / extension), set start / end, Borg rating
    • From base-station DIGITAL IN or a software marker stream
@@ -264,13 +276,13 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 6. FILE REPLAY               │   ← src/acquisition/file_replay.py; simulator, public data, recordings
+ │ 6. FILE REPLAY               │   ← source_code/acquisition/file_replay.py; simulator, public data, recordings
  └──────────────┬───────────────┘
    • Streams stored files at real speed through the same LSL path
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 7. SESSION RECORDING         │   ← src/datasets/session_recording.py
+ │ 7. SESSION RECORDING         │   ← source_code/datasets/session_recording.py
  └──────────────┬───────────────┘
    • One object: signal arrays, sampling rates, channel names, markers
    Method:  Python dataclass
@@ -296,34 +308,34 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 2. NOTCH FILTER              │   ← src/common/notch_filter.py, called by src/eeg/prefilter/eeg_prefilter.py
+ │ 2. NOTCH FILTER              │   ← source_code/common/notch_filter.py, called by source_code/eeg/prefilter/eeg_prefilter.py
  └──────────────┬───────────────┘
    • Removes 50 Hz mains (quality factor 30)
    Method:  scipy iirnotch; zero-phase offline, causal live
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 3. BAND-PASS FILTER          │   ← src/common/bandpass_filter.py
+ │ 3. BAND-PASS FILTER          │   ← source_code/common/bandpass_filter.py
  └──────────────┬───────────────┘
    • Keeps 4-40 Hz
    Method:  Butterworth order 4 (sos)
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. RE-REFERENCE              │   ← src/eeg/prefilter/common_average_reference.py
+ │ 4. RE-REFERENCE              │   ← source_code/eeg/prefilter/common_average_reference.py
  └──────────────┬───────────────┘
    • Subtracts the mean of the 16 channels
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. ARTEFACT FLAGS            │   ← src/eeg/prefilter/artefact_flags.py
+ │ 5. ARTEFACT FLAGS            │   ← source_code/eeg/prefilter/artefact_flags.py
  └──────────────┬───────────────┘
    • Flat channel: SD < 0.5 uV; blink / jaw: |amplitude| > 100 uV
    • Flagged windows are dropped
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 6. WINDOWING                 │   ← src/common/sliding_windows.py
+ │ 6. WINDOWING                 │   ← source_code/common/sliding_windows.py
  └──────────────┬───────────────┘
    • Decoder: 500 ms window, 125 ms step
    • ERD for fatigue: 1 s window, 0.5 s step
@@ -363,14 +375,14 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. FILTER BANK               │   ← src/eeg/fbcsp/filter_bank.py
+ │ 4. FILTER BANK               │   ← source_code/eeg/fbcsp/filter_bank.py
  └──────────────┬───────────────┘
    • 9 bands: 4-8, 8-12, ..., 36-40 Hz
    Method:  Butterworth order 4 per band
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. CSP ONE-VS-REST           │   ← src/eeg/fbcsp/csp_spatial_filters.py
+ │ 5. CSP ONE-VS-REST           │   ← source_code/eeg/fbcsp/csp_spatial_filters.py
  └──────────────┬───────────────┘
    • Per class c and band: solve Sigma_c w = lambda Sigma_not_c w
    • Keep 2 largest + 2 smallest lambda -> 4 filters
@@ -378,20 +390,20 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 6. LOG-VARIANCE FEATURES     │   ← src/eeg/fbcsp/log_variance_features.py
+ │ 6. LOG-VARIANCE FEATURES     │   ← source_code/eeg/fbcsp/log_variance_features.py
  └──────────────┬───────────────┘
    • g_j = log(var(w_j' X) / sum var); 9 x 4 = 36 per class model
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 7. FEATURE SELECTION         │   ← src/eeg/fbcsp/mutual_info_selection.py
+ │ 7. FEATURE SELECTION         │   ← source_code/eeg/fbcsp/mutual_info_selection.py
  └──────────────┬───────────────┘
    • Keep the 8 features with highest mutual information
    Method:  sklearn mutual_info_classif
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 8. SVM AND PLATT             │   ← src/eeg/classifier/eeg_svm_one_vs_rest.py
+ │ 8. SVM AND PLATT             │   ← source_code/eeg/classifier/eeg_svm_one_vs_rest.py
  └──────────────┬───────────────┘
    • One linear SVM per class -> Platt probability
    • Divide by the sum so the 3 values sum to 1
@@ -432,19 +444,19 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 3. PRE-FILTER                │   ← src/emg/prefilter/emg_prefilter.py -> src/common/
+ │ 3. PRE-FILTER                │   ← source_code/emg/prefilter/emg_prefilter.py -> source_code/common/
  └──────────────┬───────────────┘
    • Band-pass 20-450 Hz (Butterworth order 4), notch 50 Hz
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. WINDOWING                 │   ← src/common/sliding_windows.py
+ │ 4. WINDOWING                 │   ← source_code/common/sliding_windows.py
  └──────────────┬───────────────┘
    • 250 ms window, 125 ms step
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. ACTIVITY FEATURES         │   ← src/emg/activity_features/
+ │ 5. ACTIVITY FEATURES         │   ← source_code/emg/activity_features/
  └──────────────┬───────────────┘
    • MAV, RMS, WL, ZC, SSC per muscle (10)
    • + co-activation MAV_bic / (MAV_bic + MAV_tri) = 11
@@ -452,13 +464,13 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 6. NORMALISATION             │   ← src/common/feature_scaling.py
+ │ 6. NORMALISATION             │   ← source_code/common/feature_scaling.py
  └──────────────┬───────────────┘
    • MAV, RMS, WL divided by rest value; z-score fitted on training only
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 7. SVM AND PLATT             │   ← src/emg/classifier/emg_svm_one_vs_rest.py
+ │ 7. SVM AND PLATT             │   ← source_code/emg/classifier/emg_svm_one_vs_rest.py
  └──────────────┬───────────────┘
    • Linear SVM one-vs-rest -> Platt -> normalise to sum 1
    • Baselines for report: rule-based, LDA, k-NN
@@ -505,46 +517,46 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 3. FRESH BASELINE            │   ← src/fatigue/baseline_ratio.py
+ │ 3. FRESH BASELINE            │   ← source_code/fatigue/baseline_ratio.py
  └──────────────┬───────────────┘
    • Mean of each feature over the calibration block of the same session
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. FATIGUE FEATURES          │   ← src/emg/fatigue_features/, src/eeg/erd/
+ │ 4. FATIGUE FEATURES          │   ← source_code/emg/fatigue_features/, source_code/eeg/erd/
  └──────────────┬───────────────┘
    • EMG: MNF, MDF, RMS, ZCR, MDF slope (mean of biceps, triceps)
    • EEG: ERD at C3; 1 s window at mid-flexion
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. RATIO AND SCALING         │   ← baseline_ratio.py, src/common/feature_scaling.py
+ │ 5. RATIO AND SCALING         │   ← baseline_ratio.py, source_code/common/feature_scaling.py
  └──────────────┬───────────────┘
    • Each feature / its fresh baseline, then z-score (training mean, SD)
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 6. TRAINING SET              │   ← src/fatigue/borg_labels.py; session 1 only
+ │ 6. TRAINING SET              │   ← source_code/fatigue/borg_labels.py; session 1 only
  └──────────────┬───────────────┘
    • Label y = 0 / 0.5 / 1 from Borg 0-3 / 4-6 / 7-10
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 7. k-NN FATIGUE SCORE        │   ← src/fatigue/knn_fatigue_score.py
+ │ 7. k-NN FATIGUE SCORE        │   ← source_code/fatigue/knn_fatigue_score.py
  └──────────────┬───────────────┘
    • f = sum(y_i / (d_i + eps)) / sum(1 / (d_i + eps))
    • k = 5, Euclidean distance, eps = 0.01 (paper Eq. 3)
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 8. FATIGUE LEVEL             │   ← src/fatigue/fatigue_levels.py
+ │ 8. FATIGUE LEVEL             │   ← source_code/fatigue/fatigue_levels.py
  └──────────────┬───────────────┘
    • low f < 0.33; moderate 0.33-0.66; high f >= 0.66
    • Displayed level = majority of last 3 windows
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 9. PREDICTION                │   ← src/fatigue/fatigue_prediction.py
+ │ 9. PREDICTION                │   ← source_code/fatigue/fatigue_prediction.py
  └──────────────┬───────────────┘
    • Reps to high = (0.66 - f) / slope, if slope > 0
    • Rest to low = first recovery set with f < 0.33
@@ -572,32 +584,32 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 2. FUSION WEIGHT             │   ← src/fusion/fusion_weight.py
+ │ 2. FUSION WEIGHT             │   ← source_code/fusion/fusion_weight.py
  └──────────────┬───────────────┘
    • alpha = 0.2 + 0.6 x f (latest f; paper Eq. 4)
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 3. EEG FALLBACK CHECK        │   ← src/fusion/fused_decision.py; only if A20 fails
+ │ 3. EEG FALLBACK CHECK        │   ← source_code/fusion/fused_decision.py; only if A20 fails
  └──────────────┬───────────────┘
    • If session-1 EEG flexion-vs-extension accuracy < 60%:
    • P_EEG(move) split by the EMG flex : ext ratio
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. PER-CLASS FUSION          │   ← src/fusion/fused_decision.py
+ │ 4. PER-CLASS FUSION          │   ← source_code/fusion/fused_decision.py
  └──────────────┬───────────────┘
    • P_fused(c) = (1 - alpha) P_EMG(c) + alpha P_EEG(c)
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. DECISION                  │   ← src/fusion/fused_decision.py
+ │ 5. DECISION                  │   ← source_code/fusion/fused_decision.py
  └──────────────┬───────────────┘
    • Class with the highest P_fused
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 6. SMOOTHING                 │   ← src/fusion/majority_vote.py
+ │ 6. SMOOTHING                 │   ← source_code/fusion/majority_vote.py
  └──────────────┬───────────────┘
    • Majority vote over the last 3 decisions
                 │
@@ -624,28 +636,28 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 2. REAL-TIME PIPELINE        │   ← src/twin/realtime_pipeline.py
+ │ 2. REAL-TIME PIPELINE        │   ← source_code/twin/realtime_pipeline.py
  └──────────────┬───────────────┘
    • step(): filters -> windows -> features -> decoders
    • -> fatigue -> fusion -> vote; latency logged
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 3. TWIN VIEW                 │   ← src/twin/twin_view.py
+ │ 3. TWIN VIEW                 │   ← source_code/twin/twin_view.py
  └──────────────┬───────────────┘
    • 2D virtual arm: current action, fatigue colour
    Method:  PySide6 + pyqtgraph (open decision)
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. OPERATOR DASHBOARD        │   ← src/twin/operator_dashboard.py
+ │ 4. OPERATOR DASHBOARD        │   ← source_code/twin/operator_dashboard.py
  └──────────────┬───────────────┘
    • Live EEG / EMG traces, action, f, level, alpha
    • Signal-quality flags, alert log
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. ALERTS                    │   ← src/twin/alerts.py
+ │ 5. ALERTS                    │   ← source_code/twin/alerts.py
  └──────────────┬───────────────┘
    • Rest alert at high fatigue; signal-quality alert
                 │
@@ -670,27 +682,27 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 2. SESSION DATABASE          │   ← src/report/session_database.py
+ │ 2. SESSION DATABASE          │   ← source_code/report/session_database.py
  └──────────────┬───────────────┘
    • SQLite: participants (coded ID), sessions, sets, per-set summaries
    Method:  sqlite3
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 3. ONSET LATENCY             │   ← src/coupling/onset_latency.py
+ │ 3. ONSET LATENCY             │   ← source_code/coupling/onset_latency.py
  └──────────────┬───────────────┘
    • dt = t_EMG_onset - t_ERD_onset per repetition
    • EMG onset: > rest mean + 3 SD for 50 ms
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. SESSION SUMMARY           │   ← src/report/lifetime_report.py
+ │ 4. SESSION SUMMARY           │   ← source_code/report/lifetime_report.py
  └──────────────┬───────────────┘
    • Reps to high, rest time, latency trend, f and alpha trend
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. LLM TEXT                  │   ← src/report/llm_provider.py, number_checker.py; stretch
+ │ 5. LLM TEXT                  │   ← source_code/report/llm_provider.py, number_checker.py; stretch
  └──────────────┬───────────────┘
    • Numbers only from the database; checker blocks mismatches
    • Operator approves before the user sees it
@@ -716,27 +728,27 @@ Mode: One piece of work
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 2. SPLITS                    │   ← src/evaluation/time_ordered_split.py
+ │ 2. SPLITS                    │   ← source_code/evaluation/time_ordered_split.py
  └──────────────┬───────────────┘
    • Decoders: calibration block -> fatigue block, same session
    • Fatigue: session 1 -> sessions 2-3; LOSO when n allows
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 3. METRICS                   │   ← src/evaluation/classification_metrics.py
+ │ 3. METRICS                   │   ← source_code/evaluation/classification_metrics.py
  └──────────────┬───────────────┘
    • Accuracy, per-class F1, macro F1, confusion matrix, delay
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. DOMINANCE BY LEVEL        │   ← src/evaluation/dominance_by_level.py
+ │ 4. DOMINANCE BY LEVEL        │   ← source_code/evaluation/dominance_by_level.py
  └──────────────┬───────────────┘
    • EMG-only vs EEG-only accuracy at each fatigue level
    • Paper alpha vs fixed alpha = 0.5
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 5. STATISTICS                │   ← src/evaluation/statistics_tests.py
+ │ 5. STATISTICS                │   ← source_code/evaluation/statistics_tests.py
  └──────────────┬───────────────┘
    • Spearman f vs Borg; Friedman across levels
    • Wilcoxon fused vs EMG-only per participant
@@ -745,7 +757,8 @@ Mode: One piece of work
  ┌──────────────────────────────┐
  │ 6. RESULT                    │
  └──────────────────────────────┘
-   • results/<run>/ tables and figures, with the config used
+   • <stage folder>/results/<NN_stage>/<data source>/: figures, summary, config used
+   • Whole-system runs: one row in Documentation/LOGS.md
 ```
 
 ## 8. Variable dictionary
@@ -753,91 +766,91 @@ Mode: One piece of work
 
 | Code name | Symbol | Meaning | Unit / value | Set by | File |
 |---|---|---|---|---|---|
-| `eeg_sampling_rate_hz` | fs_EEG | EEG sampling rate | 500 Hz | config | src/acquisition/lsl_eeg_stream.py |
-| `emg_sampling_rate_hz` | fs_EMG | EMG sampling rate | ≥ 1000 Hz | config | src/acquisition/lsl_emg_stream.py |
-| `eeg_channel_names` | — | 16 EEG sites | list | config | src/acquisition/lsl_eeg_stream.py |
-| `notch_freq_hz` | — | Mains frequency | 50 Hz | config | src/common/notch_filter.py |
-| `notch_quality_factor` | Q | Notch sharpness | 30 | config | src/common/notch_filter.py |
-| `eeg_bandpass_freq_hz` | — | EEG band-pass | [4, 40] Hz | config | src/eeg/prefilter/eeg_prefilter.py |
-| `emg_bandpass_freq_hz` | — | EMG band-pass | [20, 450] Hz | config | src/emg/prefilter/emg_prefilter.py |
-| `filter_order` | — | Butterworth order | 4 | config | src/common/bandpass_filter.py |
-| `eeg_flat_sd_uv` | — | Flat-channel limit | 0.5 µV | config | src/eeg/prefilter/artefact_flags.py |
-| `eeg_artefact_amplitude_uv` | — | Blink / jaw limit | 100 µV | config | src/eeg/prefilter/artefact_flags.py |
-| `eeg_window_length_s` | — | EEG decoder window | 0.5 s | config | src/common/sliding_windows.py |
-| `emg_window_length_s` | — | EMG decoder window | 0.25 s | config | src/common/sliding_windows.py |
-| `activity_step_s` | — | Decoder step | 0.125 s | config | src/common/sliding_windows.py |
-| `fatigue_window_length_s` | — | Fatigue feature window | 1.0 s | config | src/common/sliding_windows.py |
-| `fatigue_step_s` | — | Fatigue step | 0.5 s | config | src/common/sliding_windows.py |
-| `fbcsp_bands_freq_hz` | b | Filter-bank bands | 9 bands, 4–40 Hz | config | src/eeg/fbcsp/filter_bank.py |
-| `csp_filters_per_end` | m | CSP filters kept from each end | 2 | config | src/eeg/fbcsp/csp_spatial_filters.py |
-| `eeg_window_signal` | X | One EEG window | 16 × samples, µV | computed | src/eeg/fbcsp/ |
-| `class_covariance` | Σ_c | Mean normalised covariance of class c | matrix | computed | src/eeg/fbcsp/csp_spatial_filters.py |
-| `spatial_filter_weights` | w | CSP filter | vector | computed | src/eeg/fbcsp/csp_spatial_filters.py |
-| `log_variance_features` | g | CSP features | 36 per class model | computed | src/eeg/fbcsp/log_variance_features.py |
-| `selected_feature_count` | — | Features kept by MI | 8 | config | src/eeg/fbcsp/mutual_info_selection.py |
-| `svm_score` | s_c | SVM output for class c | — | computed | src/eeg/classifier/, src/emg/classifier/ |
+| `eeg_sampling_rate_hz` | fs_EEG | EEG sampling rate | 500 Hz | config | source_code/acquisition/lsl_eeg_stream.py |
+| `emg_sampling_rate_hz` | fs_EMG | EMG sampling rate | ≥ 1000 Hz | config | source_code/acquisition/lsl_emg_stream.py |
+| `eeg_channel_names` | — | 16 EEG sites | list | config | source_code/acquisition/lsl_eeg_stream.py |
+| `notch_freq_hz` | — | Mains frequency | 50 Hz | config | source_code/common/notch_filter.py |
+| `notch_quality_factor` | Q | Notch sharpness | 30 | config | source_code/common/notch_filter.py |
+| `eeg_bandpass_freq_hz` | — | EEG band-pass | [4, 40] Hz | config | source_code/eeg/prefilter/eeg_prefilter.py |
+| `emg_bandpass_freq_hz` | — | EMG band-pass | [20, 450] Hz | config | source_code/emg/prefilter/emg_prefilter.py |
+| `filter_order` | — | Butterworth order | 4 | config | source_code/common/bandpass_filter.py |
+| `eeg_flat_sd_uv` | — | Flat-channel limit | 0.5 µV | config | source_code/eeg/prefilter/artefact_flags.py |
+| `eeg_artefact_amplitude_uv` | — | Blink / jaw limit | 100 µV | config | source_code/eeg/prefilter/artefact_flags.py |
+| `eeg_window_length_s` | — | EEG decoder window | 0.5 s | config | source_code/common/sliding_windows.py |
+| `emg_window_length_s` | — | EMG decoder window | 0.25 s | config | source_code/common/sliding_windows.py |
+| `activity_step_s` | — | Decoder step | 0.125 s | config | source_code/common/sliding_windows.py |
+| `fatigue_window_length_s` | — | Fatigue feature window | 1.0 s | config | source_code/common/sliding_windows.py |
+| `fatigue_step_s` | — | Fatigue step | 0.5 s | config | source_code/common/sliding_windows.py |
+| `fbcsp_bands_freq_hz` | b | Filter-bank bands | 9 bands, 4–40 Hz | config | source_code/eeg/fbcsp/filter_bank.py |
+| `csp_filters_per_end` | m | CSP filters kept from each end | 2 | config | source_code/eeg/fbcsp/csp_spatial_filters.py |
+| `eeg_window_signal` | X | One EEG window | 16 × samples, µV | computed | source_code/eeg/fbcsp/ |
+| `class_covariance` | Σ_c | Mean normalised covariance of class c | matrix | computed | source_code/eeg/fbcsp/csp_spatial_filters.py |
+| `spatial_filter_weights` | w | CSP filter | vector | computed | source_code/eeg/fbcsp/csp_spatial_filters.py |
+| `log_variance_features` | g | CSP features | 36 per class model | computed | source_code/eeg/fbcsp/log_variance_features.py |
+| `selected_feature_count` | — | Features kept by MI | 8 | config | source_code/eeg/fbcsp/mutual_info_selection.py |
+| `svm_score` | s_c | SVM output for class c | — | computed | source_code/eeg/classifier/, source_code/emg/classifier/ |
 | `platt_slope`, `platt_offset` | A, B | Platt parameters | — | computed | classifier files |
-| `prob_eeg` | P_EEG(c) | EEG class probabilities | 3 values, sum 1 | computed | src/eeg/classifier/eeg_svm_one_vs_rest.py |
-| `prob_emg` | P_EMG(c) | EMG class probabilities | 3 values, sum 1 | computed | src/emg/classifier/emg_svm_one_vs_rest.py |
-| `mav_uv`, `rms_uv`, `waveform_length_uv` | MAV, RMS, WL | EMG amplitude features | µV | computed | src/emg/activity_features/amplitude_features.py |
-| `zero_crossing_count`, `slope_sign_change_count` | ZC, SSC | EMG count features | count | computed | src/emg/activity_features/count_features.py |
-| `count_threshold_uv` | T | ZC / SSC noise threshold | 3 × rest SD | computed | src/emg/activity_features/count_features.py |
-| `coactivation_ratio` | — | Biceps share of MAV | 0–1 | computed | src/emg/activity_features/coactivation_ratio.py |
-| `mean_freq_hz`, `median_freq_hz` | MNF, MDF | EMG spectral features | Hz | computed | src/emg/fatigue_features/spectral_features.py |
-| `mdf_slope_hz_per_s` | β_MDF | MDF trend | Hz/s | computed | src/emg/fatigue_features/mdf_slope.py |
-| `zero_crossing_rate_per_s` | ZCR | Zero crossings per second | 1/s | computed | src/emg/fatigue_features/zero_crossing_rate.py |
-| `rest_band_power`, `move_band_power` | P_rest, P_move | mu/beta power at C3 | µV² | computed | src/eeg/erd/erd_band_power.py |
-| `erd_ratio` | ERD | (P_rest − P_move) / P_rest | ratio | computed | src/eeg/erd/erd_band_power.py |
-| `fresh_baseline_value` | x₀ | Feature mean over calibration block | feature unit | computed | src/fatigue/baseline_ratio.py |
-| `feature_ratio` | x / x₀ | Feature relative to fresh | ratio | computed | src/fatigue/baseline_ratio.py |
-| `training_mean`, `training_sd` | μ, σ | Scaling parameters (training only) | — | computed | src/common/feature_scaling.py |
-| `scaled_feature` | x̃ | z-scored feature | — | computed | src/common/feature_scaling.py |
-| `borg_rating` | r | Borg CR-10 after a set | 0–10 | marker | src/fatigue/borg_labels.py |
-| `fatigue_label` | y | Training label | 0 / 0.5 / 1 | computed | src/fatigue/borg_labels.py |
-| `knn_neighbour_count` | k | Neighbours | 5 | config | src/fatigue/knn_fatigue_score.py |
-| `distance_epsilon` | ε | Divide-by-zero guard | 0.01 | config | src/fatigue/knn_fatigue_score.py |
-| `neighbour_distance` | d_i | Euclidean distance to neighbour i | — | computed | src/fatigue/knn_fatigue_score.py |
-| `fatigue_score` | f | k-NN fatigue score | 0–1 | computed | src/fatigue/knn_fatigue_score.py |
-| `level_cutoff_low`, `level_cutoff_high` | θ₁, θ₂ | Level cut-offs | 0.33, 0.66 | config | src/fatigue/fatigue_levels.py |
-| `fatigue_level` | — | low / moderate / high | label | computed | src/fatigue/fatigue_levels.py |
-| `alpha_intercept`, `alpha_slope` | — | Eq. 4 coefficients | 0.2, 0.6 | config | src/fusion/fusion_weight.py |
-| `fusion_weight_alpha` | α | EEG weight | 0.2–0.8 | computed | src/fusion/fusion_weight.py |
-| `prob_fused` | P_fused(c) | Fused class probabilities | 3 values, sum 1 | computed | src/fusion/fused_decision.py |
-| `eeg_fallback_accuracy_min` | — | EEG flexion-vs-extension accuracy below which the fallback is used | 0.60 | config | src/fusion/fused_decision.py |
-| `vote_window_count` | — | Decisions in the majority vote | 3 | config | src/fusion/majority_vote.py |
-| `action_label` | — | Final action | rest / flexion / extension | computed | src/fusion/majority_vote.py |
-| `fatigue_slope_per_rep` | — | Rise in f per repetition (last 10) | 1/rep | computed | src/fatigue/fatigue_prediction.py |
-| `reps_to_high` | n_high | (θ₂ − f) / slope | repetitions | computed | src/fatigue/fatigue_prediction.py |
-| `rest_to_low_min` | — | Shortest recovery rest with f < θ₁ | min | computed | src/fatigue/fatigue_prediction.py |
-| `emg_onset_sd_multiplier`, `emg_onset_min_duration_s` | — | EMG onset rule | 3, 0.05 s | config | src/coupling/onset_latency.py |
-| `erd_onset_drop_fraction` | — | ERD onset = C3 mu/beta 30% below rest | 0.30 | config | src/coupling/onset_latency.py |
-| `onset_latency_s` | Δt | t_EMG onset − t_ERD onset | s | computed | src/coupling/onset_latency.py |
+| `prob_eeg` | P_EEG(c) | EEG class probabilities | 3 values, sum 1 | computed | source_code/eeg/classifier/eeg_svm_one_vs_rest.py |
+| `prob_emg` | P_EMG(c) | EMG class probabilities | 3 values, sum 1 | computed | source_code/emg/classifier/emg_svm_one_vs_rest.py |
+| `mav_uv`, `rms_uv`, `waveform_length_uv` | MAV, RMS, WL | EMG amplitude features | µV | computed | source_code/emg/activity_features/amplitude_features.py |
+| `zero_crossing_count`, `slope_sign_change_count` | ZC, SSC | EMG count features | count | computed | source_code/emg/activity_features/count_features.py |
+| `count_threshold_uv` | T | ZC / SSC noise threshold | 3 × rest SD | computed | source_code/emg/activity_features/count_features.py |
+| `coactivation_ratio` | — | Biceps share of MAV | 0–1 | computed | source_code/emg/activity_features/coactivation_ratio.py |
+| `mean_freq_hz`, `median_freq_hz` | MNF, MDF | EMG spectral features | Hz | computed | source_code/emg/fatigue_features/spectral_features.py |
+| `mdf_slope_hz_per_s` | β_MDF | MDF trend | Hz/s | computed | source_code/emg/fatigue_features/mdf_slope.py |
+| `zero_crossing_rate_per_s` | ZCR | Zero crossings per second | 1/s | computed | source_code/emg/fatigue_features/zero_crossing_rate.py |
+| `rest_band_power`, `move_band_power` | P_rest, P_move | mu/beta power at C3 | µV² | computed | source_code/eeg/erd/erd_band_power.py |
+| `erd_ratio` | ERD | (P_rest − P_move) / P_rest | ratio | computed | source_code/eeg/erd/erd_band_power.py |
+| `fresh_baseline_value` | x₀ | Feature mean over calibration block | feature unit | computed | source_code/fatigue/baseline_ratio.py |
+| `feature_ratio` | x / x₀ | Feature relative to fresh | ratio | computed | source_code/fatigue/baseline_ratio.py |
+| `training_mean`, `training_sd` | μ, σ | Scaling parameters (training only) | — | computed | source_code/common/feature_scaling.py |
+| `scaled_feature` | x̃ | z-scored feature | — | computed | source_code/common/feature_scaling.py |
+| `borg_rating` | r | Borg CR-10 after a set | 0–10 | marker | source_code/fatigue/borg_labels.py |
+| `fatigue_label` | y | Training label | 0 / 0.5 / 1 | computed | source_code/fatigue/borg_labels.py |
+| `knn_neighbour_count` | k | Neighbours | 5 | config | source_code/fatigue/knn_fatigue_score.py |
+| `distance_epsilon` | ε | Divide-by-zero guard | 0.01 | config | source_code/fatigue/knn_fatigue_score.py |
+| `neighbour_distance` | d_i | Euclidean distance to neighbour i | — | computed | source_code/fatigue/knn_fatigue_score.py |
+| `fatigue_score` | f | k-NN fatigue score | 0–1 | computed | source_code/fatigue/knn_fatigue_score.py |
+| `level_cutoff_low`, `level_cutoff_high` | θ₁, θ₂ | Level cut-offs | 0.33, 0.66 | config | source_code/fatigue/fatigue_levels.py |
+| `fatigue_level` | — | low / moderate / high | label | computed | source_code/fatigue/fatigue_levels.py |
+| `alpha_intercept`, `alpha_slope` | — | Eq. 4 coefficients | 0.2, 0.6 | config | source_code/fusion/fusion_weight.py |
+| `fusion_weight_alpha` | α | EEG weight | 0.2–0.8 | computed | source_code/fusion/fusion_weight.py |
+| `prob_fused` | P_fused(c) | Fused class probabilities | 3 values, sum 1 | computed | source_code/fusion/fused_decision.py |
+| `eeg_fallback_accuracy_min` | — | EEG flexion-vs-extension accuracy below which the fallback is used | 0.60 | config | source_code/fusion/fused_decision.py |
+| `vote_window_count` | — | Decisions in the majority vote | 3 | config | source_code/fusion/majority_vote.py |
+| `action_label` | — | Final action | rest / flexion / extension | computed | source_code/fusion/majority_vote.py |
+| `fatigue_slope_per_rep` | — | Rise in f per repetition (last 10) | 1/rep | computed | source_code/fatigue/fatigue_prediction.py |
+| `reps_to_high` | n_high | (θ₂ − f) / slope | repetitions | computed | source_code/fatigue/fatigue_prediction.py |
+| `rest_to_low_min` | — | Shortest recovery rest with f < θ₁ | min | computed | source_code/fatigue/fatigue_prediction.py |
+| `emg_onset_sd_multiplier`, `emg_onset_min_duration_s` | — | EMG onset rule | 3, 0.05 s | config | source_code/coupling/onset_latency.py |
+| `erd_onset_drop_fraction` | — | ERD onset = C3 mu/beta 30% below rest | 0.30 | config | source_code/coupling/onset_latency.py |
+| `onset_latency_s` | Δt | t_EMG onset − t_ERD onset | s | computed | source_code/coupling/onset_latency.py |
 | `impedance_max_kohm` | — | EEG impedance limit | 10 kΩ | config | protocol check |
-| `borg_stop_rating` | — | Stop the fatigue block | 7 | config | protocol |
-| `max_latency_ms` | — | Live latency limit | 500 ms | config | src/twin/realtime_pipeline.py |
+| `borg_stop_rating` | — | Stop the fatigue block (Borg 7 = high but acceptable; stop at 8) | 8 | config | protocol |
+| `max_latency_ms` | — | Live latency limit | 500 ms | config | source_code/twin/realtime_pipeline.py |
 
 ## 9. Conditions, thresholds and decision rules
 
 | Rule | Condition | Action | File |
 |---|---|---|---|
-| EMG rate check | `emg_sampling_rate_hz` < 1000 | Stop with an error | src/acquisition/lsl_emg_stream.py |
-| EEG channel check | stream channels ≠ config list | Stop with an error | src/acquisition/lsl_eeg_stream.py |
+| EMG rate check | `emg_sampling_rate_hz` < 1000 | Stop with an error | source_code/acquisition/lsl_emg_stream.py |
+| EEG channel check | stream channels ≠ config list | Stop with an error | source_code/acquisition/lsl_eeg_stream.py |
 | Impedance | any EEG electrode > 10 kΩ | Refit before recording | protocol |
-| Artefact | channel SD < 0.5 µV, or \|amplitude\| > 100 µV | Drop the window | src/eeg/prefilter/artefact_flags.py |
-| EMG onset | envelope > rest mean + 3 SD for ≥ 50 ms | Mark movement onset | src/coupling/onset_latency.py |
-| ERD onset | C3 mu/beta power ≥ 30% below rest | Mark cortical onset | src/coupling/onset_latency.py |
-| Load check | RMS up and MDF up together | Flag the window as extra load and leave it out of fatigue | src/emg/fatigue_features/ |
-| Training labels | Borg 0–3 / 4–6 / 7–10 | y = 0 / 0.5 / 1 | src/fatigue/borg_labels.py |
-| Fatigue level | f < 0.33 low; 0.33 ≤ f < 0.66 moderate; f ≥ 0.66 high | Level label | src/fatigue/fatigue_levels.py |
-| Alternative cut-offs | 0.40 / 0.70 and 0.25 / 0.75 | Compared on session 1 only | src/evaluation/ |
-| Fusion weight | always | α = 0.2 + 0.6 f | src/fusion/fusion_weight.py |
-| EEG fallback | session-1 EEG flexion-vs-extension accuracy < 0.60 | EEG gives rest vs movement only; P_EEG(move) split by the EMG ratio | src/fusion/fused_decision.py |
-| Decision | always | argmax P_fused, then 3-decision majority vote | src/fusion/ |
-| Countdown | slope > 0 | Show reps to high = (0.66 − f) / slope | src/fatigue/fatigue_prediction.py |
-| Rest alert | fatigue level = high | Alert on twin and dashboard | src/twin/alerts.py |
-| Stop the fatigue block | Borg ≥ 7, participant request, or pain | End the block | protocol |
-| Latency | end-to-end > 500 ms | Log and flag the run | src/twin/realtime_pipeline.py |
-| Leakage guard | any test window used in training or scaling | Fail the test | src/evaluation/time_ordered_split.py |
+| Artefact | channel SD < 0.5 µV, or \|amplitude\| > 100 µV | Drop the window | source_code/eeg/prefilter/artefact_flags.py |
+| EMG onset | envelope > rest mean + 3 SD for ≥ 50 ms | Mark movement onset | source_code/coupling/onset_latency.py |
+| ERD onset | C3 mu/beta power ≥ 30% below rest | Mark cortical onset | source_code/coupling/onset_latency.py |
+| Load check | RMS up and MDF up together | Flag the window as extra load and leave it out of fatigue | source_code/emg/fatigue_features/ |
+| Training labels | Borg 0–3 / 4–6 / 7–10 | y = 0 / 0.5 / 1 | source_code/fatigue/borg_labels.py |
+| Fatigue level | f < 0.33 low; 0.33 ≤ f < 0.66 moderate; f ≥ 0.66 high | Level label | source_code/fatigue/fatigue_levels.py |
+| Alternative cut-offs | 0.40 / 0.70 and 0.25 / 0.75 | Compared on session 1 only | source_code/evaluation/ |
+| Fusion weight | always | α = 0.2 + 0.6 f | source_code/fusion/fusion_weight.py |
+| EEG fallback | session-1 EEG flexion-vs-extension accuracy < 0.60 | EEG gives rest vs movement only; P_EEG(move) split by the EMG ratio | source_code/fusion/fused_decision.py |
+| Decision | always | argmax P_fused, then 3-decision majority vote | source_code/fusion/ |
+| Countdown | slope > 0 | Show reps to high = (0.66 − f) / slope | source_code/fatigue/fatigue_prediction.py |
+| Rest alert | fatigue level = high | Alert on twin and dashboard | source_code/twin/alerts.py |
+| Stop the fatigue block | Borg ≥ 8 (7 is high but acceptable), participant request, or pain | End the block | protocol |
+| Latency | end-to-end > 500 ms | Log and flag the run | source_code/twin/realtime_pipeline.py |
+| Leakage guard | any test window used in training or scaling | Fail the test | source_code/evaluation/time_ordered_split.py |
 
 ## 10. Sliding windows
 
@@ -864,7 +877,7 @@ Mode: One piece of work
 1. Fit the electrodes; EEG impedance < 10 kΩ.
 2. 90 s of rest as the baseline.
 3. Calibration: about 40 cued trials of rest / flexion / extension, with random rest lengths. This trains both decoders and gives the fresh baselines.
-4. Fatigue block: sets of 10 repetitions at metronome pace, Borg CR-10 after each set. Stop at Borg ≥ 7, at the participant's request, or on any pain.
+4. Fatigue block: sets of 10 repetitions at metronome pace, Borg CR-10 after each set. Borg 7 counts as high but the block continues; stop at Borg ≥ 8, at the participant's request, or on any pain.
 5. Recovery block: rest for 1, 2 and 5 min, each followed by a 5-repetition test set.
 6. Session 1 trains the fatigue k-NN and checks the cut-offs and α; sessions 2–3 are the test. Participants: 10–20 healthy adults, 2–3 sessions on different days.
 
@@ -884,51 +897,60 @@ The repository root is this folder (`FYP_V2/`).
 ```
 FYP_V2/
   MASTERPLAN.md                 this file
-  docs/ASSUMPTIONS.md           assumption log (P5)
-  docs/AGENT_ROLES.md           locked agent prompts (P1)
+  Documentation/ASSUMPTIONS.md  assumption log (P5)
+  Documentation/AGENT_ROLES.md  locked agent prompts (P1)
+  Documentation/LOGS.md         change log: every file/folder change (timestamp | file | what was done | changes inside the file | connected files | by)
+  Documentation/Academic Paper/ thesis writing (chapters, figures, references)
+  Documentation/References/     References.xlsx (reference list) + the papers as PDFs
+  .gitignore                    keeps recordings/, raw-data files, .venv/, caches and secrets out of git
+  pyproject.toml                pytest settings
+  requirements.txt              pinned stack
   config/session.yaml           every tunable number (P3)
-  src/common/                   notch_filter.py, bandpass_filter.py, sliding_windows.py, feature_scaling.py
-  src/acquisition/              lsl_eeg_stream.py, lsl_emg_stream.py, lsl_markers.py, file_replay.py
-  src/datasets/                 session_recording.py, biomed_spc_loader.py, kueper_loader.py
-  src/datasets/simulator/       fatigue_curve.py, emg_simulator.py, eeg_simulator.py
-  src/eeg/prefilter/            eeg_prefilter.py, common_average_reference.py, artefact_flags.py
-  src/eeg/fbcsp/                filter_bank.py, csp_spatial_filters.py, log_variance_features.py, mutual_info_selection.py
-  src/eeg/erd/                  erd_band_power.py
-  src/eeg/classifier/           eeg_svm_one_vs_rest.py
-  src/emg/prefilter/            emg_prefilter.py
-  src/emg/activity_features/    amplitude_features.py, count_features.py, coactivation_ratio.py
-  src/emg/fatigue_features/     spectral_features.py, mdf_slope.py, zero_crossing_rate.py
-  src/emg/classifier/           emg_svm_one_vs_rest.py
-  src/fatigue/                  baseline_ratio.py, borg_labels.py, knn_fatigue_score.py, fatigue_levels.py, fatigue_prediction.py
-  src/fusion/                   fusion_weight.py, fused_decision.py, majority_vote.py
-  src/coupling/                 onset_latency.py
-  src/evaluation/               time_ordered_split.py, classification_metrics.py, dominance_by_level.py, statistics_tests.py
-  src/twin/                     realtime_pipeline.py, twin_view.py, operator_dashboard.py, alerts.py
-  src/report/                   session_database.py, lifetime_report.py, llm_provider.py, number_checker.py
+  config/simulator.yaml         simulator-only numbers (test data; Sponsor-approved at M1 G1)
+  source_code/common/                   config_loader.py, notch_filter.py, bandpass_filter.py, sliding_windows.py, feature_scaling.py
+  source_code/acquisition/              lsl_eeg_stream.py, lsl_emg_stream.py, lsl_markers.py, file_replay.py
+  source_code/datasets/                 session_recording.py, biomed_spc_loader.py, kueper_loader.py
+  source_code/datasets/simulator/       simulator_config.py, fatigue_curve.py, emg_simulator.py, eeg_simulator.py, simulate_session.py
+  source_code/eeg/prefilter/            eeg_prefilter.py, common_average_reference.py, artefact_flags.py
+  source_code/eeg/fbcsp/                filter_bank.py, csp_spatial_filters.py, log_variance_features.py, mutual_info_selection.py
+  source_code/eeg/erd/                  erd_band_power.py
+  source_code/eeg/classifier/           eeg_svm_one_vs_rest.py
+  source_code/emg/prefilter/            emg_prefilter.py
+  source_code/emg/activity_features/    amplitude_features.py, count_features.py, coactivation_ratio.py
+  source_code/emg/fatigue_features/     spectral_features.py, mdf_slope.py, zero_crossing_rate.py
+  source_code/emg/classifier/           emg_svm_one_vs_rest.py
+  source_code/fatigue/                  baseline_ratio.py, borg_labels.py, knn_fatigue_score.py, fatigue_levels.py, fatigue_prediction.py
+  source_code/fusion/                   fusion_weight.py, fused_decision.py, majority_vote.py
+  source_code/coupling/                 onset_latency.py
+  source_code/evaluation/               time_ordered_split.py, classification_metrics.py, dominance_by_level.py, statistics_tests.py
+  source_code/twin/                     realtime_pipeline.py, twin_view.py, operator_dashboard.py, alerts.py
+  source_code/report/                   session_database.py, lifetime_report.py, llm_provider.py, number_checker.py
   apps/                         run_offline.py, run_replay.py, run_live.py
-  tests/                        mirrors src/ (one test file per module)
+  tests/                        mirrors source_code/ (one test file per module), plus repo-level tests test_session_yaml.py, test_repository_layout.py
   recordings/                   raw data, git-ignored; participants coded P01, P02, ...
-  results/                      one folder per run, with the config used
+  source_code/<folder>/results/         per stage: <NN_stage>/<data source>/ before/after plots, summary.md, config_used.yaml (no top-level results/)
   remotion/                     stretch: guide video
 ```
 
 ## 13. Milestones
-Each milestone follows P1. Before starting, the Supervisor shows the user the milestone plan and waits for an OK.
+Each milestone runs the five phases of P1 (Identify → Design → Validate → Evaluate → Refine). Before building, the Product Manager shows the Sponsor (the user) the requirements and design spec and waits for an OK (G1). The Roles column names the owning engineers from the ownership map in [Documentation/AGENT_ROLES.md](Documentation/AGENT_ROLES.md); the Product Manager and the Signal-Chain Systems Engineer take part in every milestone, and the Design-History Documentation Specialist closes each one.
 
 | ID | Milestone | Folders / files | Roles | Validation check | Done when |
 |---|---|---|---|---|---|
-| M0 | Scaffold | config/session.yaml, folder skeleton, config loader, .gitignore, pytest | Builder, Verifier | Config loader rejects EMG < 1000 Hz and a wrong EEG channel list | pytest passes; config loads |
-| M1 | Data | src/datasets/, src/datasets/simulator/, src/acquisition/file_replay.py | Builders (simulator ∥ loaders), Evaluator | Simulator stores known F; loaders return the 16 chosen EEG sites and labelled trials; replay marker timing within 1 sample | Round-trip through SessionRecording |
-| M2 | Pre-processing | src/common/, src/eeg/prefilter/, src/emg/prefilter/ | Builders (EEG ∥ EMG), Evaluator | 50 Hz sine attenuated ≥ 30 dB; in-band sine within 1 dB; correct window count and overlap; artefact flags fire on synthetic blinks | Tests pass |
-| M3 | EMG features | src/emg/activity_features/, src/emg/fatigue_features/ | Builder, Evaluator | RMS of a sine = A/√2; MNF/MDF of a pure tone = that tone; co-activation ≈ 1 / 0 on synthetic flex / ext; MDF slope recovers a known trend | Tests pass |
-| M4 | EEG features | src/eeg/fbcsp/, src/eeg/erd/ | Builder, Evaluator | CSP separates simulated classes > 90%; ERD sign correct; selected features = 8 | Tests pass |
-| M5 | Decoders | src/eeg/classifier/, src/emg/classifier/ | Builders (EEG ∥ EMG), Evaluator, Verifier | Probabilities sum to 1; simulator accuracy above chance; Biomed_SPC flexion vs extension (development check) | Both decoders train and predict through one interface |
-| M6 | Fatigue branch | src/fatigue/, src/common/feature_scaling.py | Builder, Evaluator, Verifier | Reproduces the calculation example (f = 0.359, α = 0.415); simulator Spearman(f, true F) > 0.8; levels and countdown correct | Tests pass; no test data in training or scaling |
-| M7 | Fusion and decision | src/fusion/ | Builder, Evaluator | Worked example (0.079, 0.692, 0.229); fallback triggers below 0.60; vote correct | Tests pass |
-| M8 | Evaluation and latency | src/evaluation/, src/coupling/ | Builder, Evaluator, Verifier | Metrics match scikit-learn; permutation on random labels p > 0.05; leakage guard fails on overlap; onset latency recovers a simulated delay | `apps/run_offline.py` writes all result tables |
-| M9 | Real-time pipeline, twin, dashboard | src/twin/, apps/run_replay.py, apps/run_live.py | Builder, Executor, Evaluator | Replay of a full simulated session with latency < 500 ms, logged | Twin and dashboard run on replay |
-| M10 | Database and lifetime report | src/report/ | Builder, Evaluator, Verifier | Report regenerates identically from the database; checker rejects an altered number | Report produced from the database |
+| M0 | Scaffold | config/session.yaml, folder skeleton, config loader, .gitignore, pytest | Acquisition Engineer, Signal QA Engineer | Config loader rejects EMG < 1000 Hz and a wrong EEG channel list | pytest passes; config loads |
+| M1 | Data | source_code/datasets/, source_code/datasets/simulator/, source_code/acquisition/file_replay.py | Acquisition Engineer, Signal QA Engineer, Evaluation Scientist | Simulator stores known F; loaders return the 16 chosen EEG sites and labelled trials; replay marker timing within 1 sample | Round-trip through SessionRecording |
+| M2 | Pre-processing | source_code/common/, source_code/eeg/prefilter/, source_code/emg/prefilter/ | Acquisition Engineer (source_code/common/ first), then EEG Engineer ∥ EMG Engineer, Signal QA Engineer, Evaluation Scientist | 50 Hz sine attenuated ≥ 30 dB; in-band sine within 1 dB; correct window count and overlap; artefact flags fire on synthetic blinks | Tests pass |
+| M3 | EMG features | source_code/emg/activity_features/, source_code/emg/fatigue_features/ | EMG Engineer, Signal QA Engineer, Evaluation Scientist | RMS of a sine = A/√2; MNF/MDF of a pure tone = that tone; co-activation ≈ 1 / 0 on synthetic flex / ext; MDF slope recovers a known trend | Tests pass |
+| M4 | EEG features | source_code/eeg/fbcsp/, source_code/eeg/erd/ | EEG Engineer (can run ∥ M3), Signal QA Engineer, Evaluation Scientist | CSP separates simulated classes > 90%; ERD sign correct; selected features = 8 | Tests pass |
+| M5 | Decoders | source_code/eeg/classifier/, source_code/emg/classifier/ | EEG Engineer ∥ EMG Engineer, Signal QA Engineer, Evaluation Scientist | Probabilities sum to 1; simulator accuracy above chance; Biomed_SPC flexion vs extension (development check) | Both decoders train and predict through one interface |
+| M6 | Fatigue branch | source_code/fatigue/, source_code/common/feature_scaling.py | Fatigue & Fusion Engineer, Signal QA Engineer, Evaluation Scientist | Reproduces the calculation example (f = 0.359, α = 0.415); simulator Spearman(f, true F) > 0.8; levels and countdown correct | Tests pass; no test data in training or scaling |
+| M7 | Fusion and decision | source_code/fusion/ | Fatigue & Fusion Engineer, Signal QA Engineer, Evaluation Scientist | Worked example (0.079, 0.692, 0.229); fallback triggers below 0.60; vote correct | Tests pass |
+| M8 | Evaluation and latency | source_code/evaluation/, source_code/coupling/ | Evaluation Scientist (build), Signal QA Engineer, Real-time Test Engineer | Metrics match scikit-learn; permutation on random labels p > 0.05; leakage guard fails on overlap; onset latency recovers a simulated delay | `apps/run_offline.py` writes all result tables |
+| M9 | Real-time pipeline, twin, dashboard | source_code/twin/, apps/run_replay.py, apps/run_live.py | Twin Engineer, Signal QA Engineer, Real-time Test Engineer, Evaluation Scientist | Replay of a full simulated session with latency < 500 ms, logged | Twin and dashboard run on replay |
+| M10 | Database and lifetime report | source_code/report/ | Twin Engineer, Signal QA Engineer, Evaluation Scientist | Report regenerates identically from the database; checker rejects an altered number | Report produced from the database |
 | S1–S4 | Stretch (after M10) | Training sequence (S1), Remotion video (S2), feedback report (S3), camera rep counting (S4) | as needed | per item | User approves each one |
+
+**Status:** M0 done 2026-12-20 (132 tests pass). M1–M10 and S1–S4 open.
 
 ## 14. Validation check per stage
 
@@ -945,7 +967,7 @@ Each milestone follows P1. Before starting, the Supervisor shows the user the mi
 | 7.10 Evaluation | No overlap between train and test; metrics equal scikit-learn |
 
 ## 15. Assumptions
-All assumptions (A1–A24), each with a link to the file or folder that depends on it, how it is validated and what happens if it fails, are in **[docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md)**. A new assumption is logged there before its code is merged (P5).
+All assumptions (A1–A25), each with a link to the file or folder that depends on it, how it is validated and what happens if it fails, are in **[Documentation/ASSUMPTIONS.md](Documentation/ASSUMPTIONS.md)**. A new assumption is logged there before its code is merged (P5).
 
 ## 16. Limitations
 1. No public dataset has fatigue labels. Until own data exists, the fatigue branch, α fusion and deliverables 2–5 are checked on the simulator only.
@@ -980,19 +1002,19 @@ Stop and ask the user before deciding any of these.
 Paste this into a new Claude Code chat opened in this folder:
 
 ```
-You are the Supervisor for my final year project build:
+You are the Product Manager for my final year project build. I am the Project Sponsor.
 "EEG–EMG Hybrid Digital Twin for Elbow Flexion–Extension Recognition and Fatigue Level Classification".
 
-1. Read MASTERPLAN.md, docs/ASSUMPTIONS.md and docs/AGENT_ROLES.md in full before anything else.
+1. Read MASTERPLAN.md, Documentation/ASSUMPTIONS.md, Documentation/AGENT_ROLES.md and Documentation/LOGS.md in full before anything else.
    MASTERPLAN.md is the single source of truth.
 2. Follow the build protocols P1–P5 in MASTERPLAN.md section 3 exactly:
-   multi-agent roles, files organised by category, descriptive names with units,
+   the company team and its Identify → Design → Validate → Evaluate → Refine cycle, files organised by category, descriptive names with units,
    docstrings and step comments, a validation check for every stage, every assumption logged.
-3. The agent role prompts in docs/AGENT_ROLES.md are locked. Stop and ask me before changing any of them.
-4. Stop and ask me before each milestone (show its plan), on any open decision (section 17),
+3. The agent role prompts in Documentation/AGENT_ROLES.md are locked. Stop and ask me before changing any of them.
+4. Stop and ask me before building each milestone (show its requirements and design spec), on any open decision (section 17),
    and before any deviation from the masterplan.
 5. Results on simulated or public data prove the code, not the method. Never report them as project results.
-6. After each milestone: run pytest, show the output, update docs/ASSUMPTIONS.md, list what is still open.
+6. After each milestone: run pytest, show the output, update Documentation/ASSUMPTIONS.md and Documentation/LOGS.md, list what is still open.
 
 Start with milestone M0.
 ```
