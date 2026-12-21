@@ -23,12 +23,13 @@ import pylsl
 from source_code.common.config_loader import require_eeg_channel_names, require_min_emg_sampling_rate
 from source_code.datasets.session_recording import Marker, SessionRecording
 
-# ponytail: operational LSL wait (stream discovery / first consumer), not a signal setting;
-# NEEDS A DECISION whether it moves to config (session.yaml key list is fixed by MASTERPLAN section 8).
+# Operational LSL timing, not signal settings: both stay in code, not config (Sponsor decision, M1, 2026-12-21).
+# Wait for stream discovery / the first consumer.
 LSL_WAIT_TIMEOUT_S = 10.0
 
-# ponytail: the outlets are destroyed when replay returns and LSL drops what a slow receiver has not pulled yet
-# (seen as a lost last chunk under load); wait this long before returning. Same NEEDS A DECISION as above.
+# The outlets are destroyed when replay returns and LSL drops what a slow receiver has not pulled yet
+# (seen as a lost last chunk under load); wait this long before returning.
+# ponytail: fixed 1.0 s; raise it if a slow machine still reports "replay incomplete".
 LSL_FLUSH_LINGER_S = 1.0
 
 EEG_STREAM_SUFFIX = "_EEG"

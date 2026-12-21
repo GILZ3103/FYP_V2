@@ -43,7 +43,7 @@ BIOMED_SPC_SOURCE_NAME = "biomed_spc"
 BIOMED_SPC_EEG_SAMPLING_RATE_HZ = 250.0
 BIOMED_SPC_EMG_SAMPLING_RATE_HZ = 2000.0
 BICEPS_GRID_COLUMN_NAMES = [f"EMG{grid_index}" for grid_index in range(1, 33)]   # EMG1-32 = biceps grid
-UV_PER_FILE_UNIT = 1.0   # ASSUMPTION A31 -> Documentation/ASSUMPTIONS.md#a31 (unverified file units, scale 1)
+EMG_UV_PER_FILE_UNIT = 1.0   # ASSUMPTION A31 -> Documentation/ASSUMPTIONS.md#a31 (unverified file units, scale 1)
 CLASS_COLUMN_NAME = "Class"
 TIME_COLUMN_NAME = "Time"
 LEAD_IN_CLASS = -1   # Class -1 = lead-in before the first trial (the only rest)
@@ -90,9 +90,9 @@ def load_biomed_spc_run(
     # Step 3: Flow 7.2, stage 5: align both files at their first Class change (A5, A33).
     eeg_columns, emg_columns = _align_at_first_class_change(eeg_columns, emg_columns)
 
-    # Step 4: signals as channels x samples; biceps = grid mean (A31).
-    eeg_uv = eeg_columns["signal"].T * UV_PER_FILE_UNIT
-    emg_uv = emg_columns["signal"].mean(axis=1, keepdims=True).T * UV_PER_FILE_UNIT
+    # Step 4: signals as channels x samples; EEG is already µV (data dictionary); biceps = grid mean (A31).
+    eeg_uv = eeg_columns["signal"].T
+    emg_uv = emg_columns["signal"].mean(axis=1, keepdims=True).T * EMG_UV_PER_FILE_UNIT
 
     # Step 5: markers from the EEG Class column, placed by row index (A32, A33).
     markers = _markers_from_class(eeg_columns["class"], BIOMED_SPC_EEG_SAMPLING_RATE_HZ)
