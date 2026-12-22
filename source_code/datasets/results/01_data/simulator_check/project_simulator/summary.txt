@@ -1,0 +1,116 @@
+===== TEST 1: fitted on ('S01', 'S03', 'S05', 'S07', 'S09'), compared with ('S02', 'S04', 'S06', 'S08')
+reference, real fit people against real unseen people: mu flexion 12 points
+reference, real fit people against real unseen people: mu extension 23 points
+reference, real fit people against real unseen people: beta flexion 7 points
+reference, real fit people against real unseen people: beta extension 11 points
+real mu flexion: error per site against unseen people 0 points | FC3:-19 FC1:-31 FC2:-28 FC4:-21 C5:-15 C3:-38 C1:-46 Cz:-34 C2:-29 C4:-32 C6:-27 CP3:-32 CP1:-42 CPz:-34 CP2:-34 CP4:-35
+real mu extension: error per site against unseen people 0 points | FC3:-19 FC1:-33 FC2:-19 FC4:-12 C5:-15 C3:-40 C1:-49 Cz:-34 C2:-32 C4:-34 C6:-23 CP3:-29 CP1:-28 CPz:-20 CP2:-23 CP4:-32
+real beta flexion: error per site against unseen people 0 points | FC3:-29 FC1:-34 FC2:-37 FC4:-30 C5:-17 C3:-30 C1:-42 Cz:-32 C2:-36 C4:-25 C6:-11 CP3:-40 CP1:-40 CPz:-36 CP2:-29 CP4:-21
+real beta extension: error per site against unseen people 0 points | FC3:-27 FC1:-30 FC2:-34 FC4:-27 C5:-15 C3:-42 C1:-43 Cz:-23 C2:-28 C4:-31 C6:-21 CP3:-31 CP1:-36 CPz:-37 CP2:-31 CP4:-24
+real: map of site-to-site correlation against unseen people r = 1.00
+new mu flexion: error per site against unseen people 7 points | FC3:-35 FC1:-37 FC2:-40 FC4:-36 C5:-19 C3:-28 C1:-28 Cz:-29 C2:-25 C4:-33 C6:-21 CP3:-32 CP1:-45 CPz:-40 CP2:-34 CP4:-29
+new mu extension: error per site against unseen people 20 points | FC3:-11 FC1:-23 FC2:-22 FC4:-18 C5:2 C3:0 C1:-2 Cz:1 C2:3 C4:-6 C6:1 CP3:-13 CP1:-16 CPz:-25 CP2:-19 CP4:-3
+new beta flexion: error per site against unseen people 5 points | FC3:-29 FC1:-28 FC2:-35 FC4:-28 C5:-22 C3:-39 C1:-27 Cz:-33 C2:-33 C4:-34 C6:-14 CP3:-37 CP1:-35 CPz:-26 CP2:-28 CP4:-29
+new beta extension: error per site against unseen people 11 points | FC3:-19 FC1:-17 FC2:-22 FC4:-18 C5:-11 C3:-29 C1:-20 Cz:-24 C2:-17 C4:-22 C6:-8 CP3:-20 CP1:-20 CPz:-18 CP2:-19 CP4:-22
+new: map of site-to-site correlation against unseen people r = 0.96
+mu drop in flexion (mean of 16 sites, %): real -28.52 [-76.22, -13.52] | new -34.03 [-64.78, 28.06]
+mu drop in extension (mean of 16 sites, %): real -26.40 [-73.14, 2.42] | new -13.11 [-55.34, 24.49]
+beta drop in flexion (mean of 16 sites, %): real -31.59 [-44.71, -13.46] | new -30.94 [-60.99, 8.39]
+beta drop in extension (mean of 16 sites, %): real -29.70 [-38.38, -25.84] | new -17.75 [-52.06, 5.90]
+beta rebound after flexion (3.25-4.25 s, %): real -2.44 [-16.01, 6.61] | new -6.21 [-47.46, 23.97]
+mu drop at C3 in flexion (%): real -38.10 [-78.07, -17.15] | new -27.97 [-66.48, 31.48]
+beta rebound after extension (3.25-4.25 s, %): real 12.87 [8.71, 18.85] | new 17.07 [-39.73, 69.51]
+mu drop at C3 in extension (%): real -40.18 [-79.74, 17.87] | new 0.37 [-55.57, 34.93]
+neighbouring sites: correlation: real 0.93 [0.92, 0.94] | new 0.92 [0.89, 0.96]
+trial-to-trial spread (mu, SD of log power): real 0.35 [0.33, 0.69] | new 0.49 [0.20, 0.73]
+movement vs rest (EEG accuracy, %): real 81.71 [77.57, 84.71] | new 75.71 [49.49, 92.32]
+flexion vs extension (EEG accuracy, %): real 53.36 [48.10, 58.67] | new 52.98 [42.24, 64.57]
+biceps level in flexion (uV; real = Kueper): real 14.33 [8.29, 23.95] | new 13.87 [4.09, 41.69]
+biceps median frequency (Hz; real = Kueper): real 43.67 [40.00, 52.67] | new 52.00 [44.00, 62.00]
+biceps pulse height (x resting level, single trials): real 5.99 [4.08, 14.70] | new 7.07 [3.19, 12.27]
+biceps pulse width (s, single trials): real 0.56 [0.35, 0.75] | new 0.45 [0.25, 0.60]
+biceps pulses per flexion (single trials): real 2.50 [2.00, 3.00] | new 2.00 [1.00, 2.00]
+triceps in flexion (% of extension; real = Kueper): real 131.25 [98.30, 166.48] | new 115.42 [96.15, 193.73]
+biceps in extension (% of flexion; real = Kueper): real 82.06 [62.69, 100.45] | new 59.96 [38.60, 98.12]
+real: opposite muscle, triceps in flexion / biceps in extension (%): [131.  82.]
+   biceps in flexion: peak 4.2 x at 0.70 s; first 0.25 s 1.1 x; 3-4 s 1.1 x
+   mu after flexion (3.25-4.25 s): -7 %
+   beta after flexion (3.25-4.25 s): -5 %
+   biceps in extension: peak 2.0 x at 1.55 s; first 0.25 s 1.0 x; 3-4 s 1.3 x
+   mu after extension (3.25-4.25 s): 1 %
+   beta after extension (3.25-4.25 s): 14 %
+new: opposite muscle, triceps in flexion / biceps in extension (%): [115.  60.]
+   biceps in flexion: peak 4.1 x at 1.00 s; first 0.25 s 1.1 x; 3-4 s 0.7 x
+   mu after flexion (3.25-4.25 s): -20 %
+   beta after flexion (3.25-4.25 s): -7 %
+   biceps in extension: peak 2.5 x at 2.00 s; first 0.25 s 1.0 x; 3-4 s 2.2 x
+   mu after extension (3.25-4.25 s): 22 %
+   beta after extension (3.25-4.25 s): 16 %
+===== TEST 2: fitted on ('S02', 'S04', 'S06', 'S08'), compared with ('S01', 'S03', 'S05', 'S07', 'S09')
+reference, real fit people against real unseen people: mu flexion 12 points
+reference, real fit people against real unseen people: mu extension 23 points
+reference, real fit people against real unseen people: beta flexion 7 points
+reference, real fit people against real unseen people: beta extension 11 points
+real mu flexion: error per site against unseen people 0 points | FC3:-45 FC1:-47 FC2:-54 FC4:-47 C5:-19 C3:-27 C1:-43 Cz:-26 C2:-15 C4:-32 C6:-29 CP3:-54 CP1:-62 CPz:-49 CP2:-38 CP4:-32
+real mu extension: error per site against unseen people 0 points | FC3:-11 FC1:-26 FC2:-22 FC4:-11 C5:2 C3:9 C1:-9 Cz:-7 C2:5 C4:5 C6:-4 CP3:-3 CP1:-37 CPz:-54 CP2:-42 CP4:-0
+real beta flexion: error per site against unseen people 0 points | FC3:-23 FC1:-28 FC2:-22 FC4:-15 C5:-11 C3:-28 C1:-35 Cz:-33 C2:-25 C4:-18 C6:-13 CP3:-29 CP1:-37 CPz:-33 CP2:-23 CP4:-19
+real beta extension: error per site against unseen people 0 points | FC3:-10 FC1:-14 FC2:-22 FC4:-21 C5:-11 C3:-27 C1:-17 Cz:-24 C2:-18 C4:-13 C6:-17 CP3:-18 CP1:-22 CPz:-31 CP2:-27 CP4:-8
+real: map of site-to-site correlation against unseen people r = 1.00
+new mu flexion: error per site against unseen people 12 points | FC3:-24 FC1:-33 FC2:-25 FC4:-21 C5:-18 C3:-36 C1:-37 Cz:-35 C2:-31 C4:-21 C6:-31 CP3:-45 CP1:-41 CPz:-33 CP2:-33 CP4:-39
+new mu extension: error per site against unseen people 20 points | FC3:-19 FC1:-27 FC2:-23 FC4:-24 C5:-18 C3:-37 C1:-31 Cz:-27 C2:-30 C4:-15 C6:-27 CP3:-42 CP1:-34 CPz:-27 CP2:-34 CP4:-34
+new beta flexion: error per site against unseen people 6 points | FC3:-25 FC1:-34 FC2:-34 FC4:-26 C5:-21 C3:-32 C1:-38 Cz:-28 C2:-30 C4:-30 C6:-20 CP3:-36 CP1:-36 CPz:-31 CP2:-32 CP4:-25
+new beta extension: error per site against unseen people 10 points | FC3:-26 FC1:-33 FC2:-29 FC4:-22 C5:-19 C3:-32 C1:-35 Cz:-26 C2:-30 C4:-28 C6:-22 CP3:-32 CP1:-37 CPz:-30 CP2:-30 CP4:-23
+new: map of site-to-site correlation against unseen people r = 0.97
+mu drop in flexion (mean of 16 sites, %): real -41.96 [-53.73, 16.64] | new -29.27 [-86.42, 11.36]
+mu drop in extension (mean of 16 sites, %): real -2.34 [-44.11, 6.47] | new -25.69 [-84.38, 19.11]
+beta drop in flexion (mean of 16 sites, %): real -24.11 [-52.37, -9.78] | new -30.40 [-47.54, 7.09]
+beta drop in extension (mean of 16 sites, %): real -21.92 [-50.79, -6.81] | new -27.58 [-44.71, -9.77]
+beta rebound after flexion (3.25-4.25 s, %): real -6.85 [-31.31, 0.38] | new -0.84 [-18.60, 25.07]
+mu drop at C3 in flexion (%): real -26.75 [-47.60, 29.81] | new -36.05 [-88.70, 2.56]
+beta rebound after extension (3.25-4.25 s, %): real 15.89 [-27.97, 38.61] | new 15.91 [-5.95, 29.54]
+mu drop at C3 in extension (%): real 9.07 [-42.25, 17.50] | new -36.82 [-89.07, 20.84]
+neighbouring sites: correlation: real 0.94 [0.89, 0.96] | new 0.93 [0.91, 0.94]
+trial-to-trial spread (mu, SD of log power): real 0.56 [0.26, 0.62] | new 0.33 [0.27, 0.80]
+movement vs rest (EEG accuracy, %): real 78.44 [63.87, 91.09] | new 87.04 [73.01, 97.13]
+flexion vs extension (EEG accuracy, %): real 60.48 [46.10, 62.62] | new 52.88 [41.38, 72.62]
+biceps level in flexion (uV; real = Kueper): real 16.74 [6.33, 26.33] | new 12.68 [4.94, 31.57]
+biceps median frequency (Hz; real = Kueper): real 48.67 [42.00, 58.00] | new 46.00 [40.00, 56.00]
+biceps pulse height (x resting level, single trials): real 7.29 [2.98, 8.13] | new 7.59 [3.67, 21.15]
+biceps pulse width (s, single trials): real 0.45 [0.25, 0.60] | new 0.40 [0.25, 0.70]
+biceps pulses per flexion (single trials): real 2.00 [2.00, 3.50] | new 2.00 [1.00, 3.00]
+triceps in flexion (% of extension; real = Kueper): real 104.43 [85.01, 155.86] | new 152.70 [48.13, 276.43]
+biceps in extension (% of flexion; real = Kueper): real 72.65 [43.35, 95.10] | new 43.39 [22.65, 61.92]
+real: opposite muscle, triceps in flexion / biceps in extension (%): [104.  73.]
+   biceps in flexion: peak 5.4 x at 0.70 s; first 0.25 s 1.1 x; 3-4 s 0.7 x
+   mu after flexion (3.25-4.25 s): -10 %
+   beta after flexion (3.25-4.25 s): -7 %
+   biceps in extension: peak 2.8 x at 1.85 s; first 0.25 s 1.0 x; 3-4 s 1.8 x
+   mu after extension (3.25-4.25 s): 8 %
+   beta after extension (3.25-4.25 s): 16 %
+new: opposite muscle, triceps in flexion / biceps in extension (%): [153.  43.]
+   biceps in flexion: peak 5.0 x at 0.75 s; first 0.25 s 1.1 x; 3-4 s 1.2 x
+   mu after flexion (3.25-4.25 s): -2 %
+   beta after flexion (3.25-4.25 s): -2 %
+   biceps in extension: peak 2.0 x at 1.30 s; first 0.25 s 1.0 x; 3-4 s 1.2 x
+   mu after extension (3.25-4.25 s): 2 %
+   beta after extension (3.25-4.25 s): 13 %
+===== BOTH TESTS TOGETHER: median [lowest, highest], SD between people within a test
+mu drop in flexion (mean of 16 sites, %): real -39.75 [-76.22, 16.64] SD 28.91 | new -30.93 [-86.42, 28.06] SD 29.33
+mu drop in extension (mean of 16 sites, %): real -15.32 [-73.14, 6.47] SD 27.85 | new -15.27 [-84.38, 24.49] SD 29.32
+beta drop in flexion (mean of 16 sites, %): real -30.94 [-52.37, -9.78] SD 15.74 | new -30.40 [-60.99, 8.39] SD 18.13
+beta drop in extension (mean of 16 sites, %): real -25.84 [-50.79, -6.81] SD 13.02 | new -22.93 [-52.06, 5.90] SD 14.06
+beta rebound after flexion (3.25-4.25 s, %): real -5.97 [-31.31, 6.61] SD 11.47 | new -4.51 [-47.46, 25.07] SD 14.58
+mu drop at C3 in flexion (%): real -34.77 [-78.07, 29.81] SD 28.25 | new -33.02 [-88.70, 31.48] SD 28.39
+beta rebound after extension (3.25-4.25 s, %): real 14.02 [-27.97, 38.61] SD 18.76 | new 16.16 [-39.73, 69.51] SD 21.02
+mu drop at C3 in extension (%): real -0.65 [-79.74, 17.87] SD 33.38 | new -18.95 [-89.07, 34.93] SD 28.44
+neighbouring sites: correlation: real 0.93 [0.89, 0.96] SD 0.02 | new 0.93 [0.89, 0.96] SD 0.01
+trial-to-trial spread (mu, SD of log power): real 0.36 [0.26, 0.69] SD 0.17 | new 0.40 [0.20, 0.80] SD 0.18
+movement vs rest (EEG accuracy, %): real 79.62 [63.87, 91.09] SD 7.39 | new 82.20 [49.49, 97.13] SD 9.29
+flexion vs extension (EEG accuracy, %): real 57.66 [46.10, 62.62] SD 5.65 | new 52.88 [41.38, 72.62] SD 6.12
+biceps level in flexion (uV; real = Kueper): real 14.33 [6.33, 26.33] SD 7.76 | new 13.09 [4.09, 41.69] SD 8.47
+biceps median frequency (Hz; real = Kueper): real 46.33 [40.00, 58.00] SD 6.14 | new 48.00 [40.00, 62.00] SD 5.74
+biceps pulse height (x resting level, single trials): real 7.29 [2.98, 14.70] SD 3.79 | new 7.07 [3.19, 21.15] SD 4.08
+biceps pulse width (s, single trials): real 0.45 [0.25, 0.75] SD 0.18 | new 0.45 [0.25, 0.70] SD 0.10
+biceps pulses per flexion (single trials): real 2.00 [2.00, 3.50] SD 0.63 | new 2.00 [1.00, 3.00] SD 0.47
+triceps in flexion (% of extension; real = Kueper): real 122.76 [85.01, 166.48] SD 30.32 | new 116.81 [48.13, 276.43] SD 49.84
+biceps in extension (% of flexion; real = Kueper): real 81.95 [43.35, 100.45] SD 22.64 | new 51.79 [22.65, 98.12] SD 14.99

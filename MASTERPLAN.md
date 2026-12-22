@@ -908,10 +908,11 @@ FYP_V2/
   requirements.txt              pinned stack
   config/session.yaml           every tunable number (P3)
   config/simulator.yaml         simulator-only numbers (test data; Sponsor-approved at M1 G1)
+  config/simulator_model.npz    simulator signals fitted to public data (statistics only, no raw signals; A27, A28)
   source_code/common/                   config_loader.py, notch_filter.py, bandpass_filter.py, sliding_windows.py, feature_scaling.py
   source_code/acquisition/              lsl_eeg_stream.py, lsl_emg_stream.py, lsl_markers.py, file_replay.py
   source_code/datasets/                 session_recording.py, biomed_spc_loader.py, kueper_loader.py
-  source_code/datasets/simulator/       simulator_config.py, fatigue_curve.py, emg_simulator.py, eeg_simulator.py, simulate_session.py
+  source_code/datasets/simulator/       simulator_config.py, fatigue_curve.py, simulator_model.py, fit_simulator_model.py, emg_simulator.py, eeg_simulator.py, simulate_session.py
   source_code/eeg/prefilter/            eeg_prefilter.py, common_average_reference.py, artefact_flags.py
   source_code/eeg/fbcsp/                filter_bank.py, csp_spatial_filters.py, log_variance_features.py, mutual_info_selection.py
   source_code/eeg/erd/                  erd_band_power.py
@@ -951,7 +952,7 @@ Each milestone runs the five phases of P1 (Identify → Design → Validate → 
 | M10 | Database and lifetime report | source_code/report/ | Twin Engineer, Signal QA Engineer, Evaluation Scientist | Report regenerates identically from the database; checker rejects an altered number | Report produced from the database |
 | S1–S4 | Stretch (after M10) | Training sequence (S1), Remotion video (S2), feedback report (S3), camera rep counting (S4) | as needed | per item | User approves each one |
 
-**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)). M2 done 2026-12-22 (331 tests pass; 10 of 10 requirements met, accepted by the Sponsor, [M2 report](source_code/evaluation/results/02_prefilter/M2_report.md)). M3–M10 and S1–S4 open.
+**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)); reopened 2026-12-22: simulator signals now fitted to real people (revised REQ-M1-03/-04 accepted by the Sponsor). M2 done 2026-12-22 (331 tests pass; 10 of 10 requirements met, accepted by the Sponsor, [M2 report](source_code/evaluation/results/02_prefilter/M2_report.md)). M3–M10 and S1–S4 open.
 
 ## 14. Validation check per stage
 

@@ -62,6 +62,7 @@ TF_FREQS_HZ = np.arange(4.0, 41.0, 1.0)
 MU_BAND_HZ = (8.0, 12.0)
 BETA_BAND_HZ = (13.0, 30.0)
 MU_BETA_BAND_HZ = (8.0, 30.0)
+NEIGHBOUR_SITES = (("C3", "C1"), ("C1", "Cz"), ("Cz", "C2"), ("C2", "C4"), ("FC3", "C3"), ("C3", "CP3"), ("C5", "C3"))
 POWER_SMOOTHING_S = 0.25
 
 # Palette (dataviz reference instance, light mode): categorical slots 1-3, inks, status, ramps.
@@ -489,12 +490,27 @@ def evaluate_simulator(session_config, simulator_config):
     rho_mdf = stats.spearmanr(mdf_hz, rep_fatigue).statistic
     rho_rms = stats.spearmanr(rms_uv, rep_fatigue).statistic
     reps_per_set = session_config["fatigue_set_repetition_count"]
-    criteria.append(("REQ-M1-03", "ρ(MDF, F) < −0.8 and ρ(RMS, F) > 0.8 over the fatigue block; EMG at 1000 Hz",
-                     f"ρ(MDF, F) = {rho_mdf:.3f}, ρ(RMS, F) = {rho_rms:.3f} over {mdf_hz.size} flexion repetitions; "
-                     f"MDF {mdf_hz[:reps_per_set].mean():.1f} → {mdf_hz[-reps_per_set:].mean():.1f} Hz, RMS "
-                     f"{rms_uv[:reps_per_set].mean():.1f} → {rms_uv[-reps_per_set:].mean():.1f} µV (first vs last set); "
-                     f"EMG {emg_rate:g} Hz",
-                     verdict(rho_mdf < -0.8 and rho_rms > 0.8 and emg_rate == 1000)))
+    # The same person and random draws without fatigue: the difference is the fatigue effect alone.
+    rested = simulate_session(session_config, dict(simulator_config, mdf_drop_fraction=0.0, rms_rise_fraction=0.0))
+    rested_biceps = rested.emg_uv[rested.emg_channel_names.index("biceps")]
+    rested_repetitions = [rested_biceps[round(t * emg_rate):round(t * emg_rate) + phase_samples] for t in flexion_times]
+    per_set = lambda values: np.asarray(values).reshape(-1, reps_per_set).mean(axis=1)  # noqa: E731
+    mdf_factor = per_set(mdf_hz) / per_set([emg_spectrum_and_mdf(seg, emg_rate, session_config)[2] for seg in rested_repetitions])
+    rms_factor = per_set(rms_uv) / per_set([np.sqrt(np.mean((seg - seg.mean()) ** 2)) for seg in rested_repetitions])
+    last_fatigue = per_set(rep_fatigue)[-1]
+    expected_mdf = 1 - simulator_config["mdf_drop_fraction"] * last_fatigue
+    expected_rms = 1 + simulator_config["rms_rise_fraction"] * last_fatigue
+    rho_set_mdf = stats.spearmanr(per_set(mdf_hz), per_set(rep_fatigue)).statistic
+    rho_set_rms = stats.spearmanr(per_set(rms_uv), per_set(rep_fatigue)).statistic
+    criteria.append(("REQ-M1-03 (revised)", "against the same session without fatigue, MDF and RMS of the last set change by the "
+                     "factors set in simulator.yaml (± 0.1); EMG at 1000 Hz",
+                     f"last set, F = {last_fatigue:.2f}: MDF × {mdf_factor[-1]:.2f} (set: {expected_mdf:.2f}), RMS × "
+                     f"{rms_factor[-1]:.2f} (set: {expected_rms:.2f}). As a decoder would see it: ρ with F per repetition MDF "
+                     f"{rho_mdf:.2f}, RMS {rho_rms:.2f}; per set MDF {rho_set_mdf:.2f}, RMS {rho_set_rms:.2f}; MDF "
+                     f"{per_set(mdf_hz)[0]:.1f} → {per_set(mdf_hz)[-1]:.1f} Hz, RMS {per_set(rms_uv)[0]:.1f} → "
+                     f"{per_set(rms_uv)[-1]:.1f} µV; EMG {emg_rate:g} Hz",
+                     verdict(abs(mdf_factor[-1] - expected_mdf) < 0.1 and abs(rms_factor[-1] - expected_rms) < 0.1
+                             and emg_rate == 1000)))
 
     # Step 4: REQ-M1-04: channel order, rate, C3 ERD in calibration, flexion vs extension pattern.
     calibration_start = marker_times(recording, "calibration_start")[0]
@@ -520,12 +536,17 @@ def evaluate_simulator(session_config, simulator_config):
                                   for t in marker_times(recording, "flexion", set_start_s, set_end_s)])
         set_erd.append(100 * (mu_power[samples].mean() - baseline_power) / baseline_power)
     channels_ok = recording.eeg_channel_names == list(session_config["eeg_channel_names"]) and eeg_rate == 500
-    criteria.append(("REQ-M1-04", "16 channels in config order at 500 Hz; C3 mu/beta ≥ 30 % below rest during "
-                     "movement; flexion and extension spatial patterns differ (r < 0.9)",
+    sos = signal.butter(session_config["filter_order"], (4, 40), btype="bandpass", fs=eeg_rate, output="sos")
+    site_correlation = np.corrcoef(signal.sosfiltfilt(sos, recording.eeg_uv, axis=-1))
+    site_index = recording.eeg_channel_names.index
+    neighbour_r = float(np.median([site_correlation[site_index(a), site_index(b)] for a, b in NEIGHBOUR_SITES]))
+    criteria.append(("REQ-M1-04 (revised)", "16 channels in config order at 500 Hz; neighbouring sites share signal (r > 0.8, real "
+                     "0.89–0.96); drop and people compared with real EEG in simulator_check/project_simulator/",
                      f"order/rate ok: {channels_ok}; C3 mu {c3_mu:.0f} %, beta {c3_beta:.0f} % "
                      f"({cues['flexion'].size} calibration flexion cues); pattern r = {pattern_r:.2f}; C3 mu change in "
-                     f"fatigue sets {set_erd[0]:.0f} % (set 1) → {set_erd[-1]:.0f} % (set {len(set_erd)})",
-                     verdict(channels_ok and c3_mu <= -30 and c3_beta <= -30 and pattern_r < 0.9)))
+                     f"fatigue sets {set_erd[0]:.0f} % (set 1) → {set_erd[-1]:.0f} % (set {len(set_erd)}); this is one simulated "
+                     f"person, others differ; neighbouring sites r = {neighbour_r:.2f}",
+                     verdict(channels_ok and neighbour_r > 0.8)))
 
     # Step 5: REQ-M1-05: labels (cues, set start / end, Borg derived from F with the config rule).
     calibration_counts = {label: marker_times(recording, label, calibration_start, set_starts[0]).size
@@ -705,7 +726,7 @@ def plot_s5_erd(erd_curves, time_axis_s, c3_index, set_erd, folder, note):
     ax_sets.bar_label(bars, fmt="%.0f", padding=2, fontsize=7, color=INK)
     ax_sets.set_xlabel("fatigue set")
     ax_sets.set_ylabel("C3 mu change vs baseline rest (%)")
-    ax_sets.set_title("ERD deepens as F rises", fontsize=9)
+    ax_sets.set_title("C3 mu per fatigue set (one person)", fontsize=9)
     ax_sets.grid(axis="x", visible=False)
     fig.suptitle("S5: C3 ERD time course")
     fig.tight_layout()

@@ -8,6 +8,7 @@ recordings/*
 # Large binary outputs inside stage results/ folders: regenerated, never committed
 *.npy
 *.npz
+!config/simulator_model.npz
 *.fif
 *.pkl
 # Python environment and caches

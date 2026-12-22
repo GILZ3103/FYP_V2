@@ -13,27 +13,22 @@ from typing import Any
 
 import yaml
 
-from source_code.common.config_loader import REPOSITORY_ROOT, SECTION_4_EEG_CHANNEL_NAMES, ConfigValidationError
+from source_code.common.config_loader import REPOSITORY_ROOT, ConfigValidationError
 
 DEFAULT_SIMULATOR_CONFIG_PATH = REPOSITORY_ROOT / "config" / "simulator.yaml"
 
 POSITIVE_NUMBER_KEYS = (
     "calibration_cue_duration_s", "flexion_phase_duration_s", "extension_phase_duration_s",
     "inter_set_rest_duration_s", "fatigue_rise_time_constant_s", "fatigue_recovery_time_constant_s",
-    "emg_active_rms_uv", "emg_baseline_rms_uv", "eeg_background_rms_uv",
-    "mu_rhythm_rms_uv", "beta_rhythm_rms_uv",
 )
-FRACTION_KEYS = ("mdf_drop_fraction", "erd_depth_fraction")          # 0 <= value < 1
-NON_NEGATIVE_NUMBER_KEYS = ("rms_rise_fraction", "erd_fatigue_gain")
+FRACTION_KEYS = ("mdf_drop_fraction",)                               # 0 <= value < 1
+NON_NEGATIVE_NUMBER_KEYS = ("rms_rise_fraction", "erd_fatigue_gain", "paced_movement_skip_s")
 POSITIVE_INTEGER_KEYS = ("fatigue_set_max_count",)
 NON_NEGATIVE_INTEGER_KEYS = ("simulator_random_seed",)
-RANGE_KEYS = (                                                       # [low, high], 0 <= low < high
-    "calibration_rest_duration_range_s", "emg_active_band_freq_hz", "emg_baseline_band_freq_hz",
-    "mu_rhythm_band_freq_hz", "beta_rhythm_band_freq_hz",
-)
-SPATIAL_WEIGHT_KEYS = ("erd_spatial_weights_flexion", "erd_spatial_weights_extension")
+RANGE_KEYS = ("calibration_rest_duration_range_s",)                  # [low, high], 0 <= low < high
+FILE_KEYS = ("simulator_model_file",)                                # path from the repository root
 ALL_SIMULATOR_KEYS = (POSITIVE_NUMBER_KEYS + FRACTION_KEYS + NON_NEGATIVE_NUMBER_KEYS + POSITIVE_INTEGER_KEYS
-                      + NON_NEGATIVE_INTEGER_KEYS + RANGE_KEYS + SPATIAL_WEIGHT_KEYS)
+                      + NON_NEGATIVE_INTEGER_KEYS + RANGE_KEYS + FILE_KEYS)
 
 
 def load_simulator_config(config_path: str | Path = DEFAULT_SIMULATOR_CONFIG_PATH) -> dict[str, Any]:
@@ -94,18 +89,14 @@ def validate_simulator_config(simulator_config: Mapping[str, Any]) -> None:
         if not isinstance(config_value, int) or isinstance(config_value, bool) or config_value < lowest_allowed:
             raise ConfigValidationError(f"{config_key} must be an integer >= {lowest_allowed}, got {config_value!r}")
 
-    # Step 4: [low, high] ranges and the two ERD weight maps.
+    # Step 4: [low, high] ranges and the fitted model file.
     for config_key in RANGE_KEYS:
         _require_range(simulator_config[config_key], config_key)
-    for config_key in SPATIAL_WEIGHT_KEYS:
-        _require_spatial_weights(simulator_config[config_key], config_key)
-
-    # Step 5: the deepest ERD (weight 1, F = 1) must not flip the rhythm sign.
-    deepest_erd_fraction = simulator_config["erd_depth_fraction"] * (1 + simulator_config["erd_fatigue_gain"])
-    if deepest_erd_fraction > 1:
-        raise ConfigValidationError(
-            f"erd_depth_fraction × (1 + erd_fatigue_gain) = {deepest_erd_fraction} must be <= 1"
-        )
+    for config_key in FILE_KEYS:
+        config_value = simulator_config[config_key]
+        # Existence is checked on use (load_simulator_model): fit_simulator_model.py reads this config to create it.
+        if not isinstance(config_value, str) or not config_value.endswith(".npz"):
+            raise ConfigValidationError(f"{config_key} must be the path of an .npz file, got {config_value!r}")
 
 
 def _require_number(config_value: Any, config_key: str, minimum: float, minimum_allowed: bool) -> None:
@@ -138,22 +129,3 @@ def _require_range(config_value: Any, config_key: str) -> None:
         _require_number(bound_value, config_key, minimum=0, minimum_allowed=True)
     if config_value[0] >= config_value[1]:
         raise ConfigValidationError(f"{config_key} needs low < high, got {config_value!r}")
-
-
-def _require_spatial_weights(config_value: Any, config_key: str) -> None:
-    """Raise ConfigValidationError unless config_value maps every section-4 site (and no other) to 0-1.
-
-    Inputs: config_value (dict site name -> weight), config_key (for the message).
-    Output: None.
-    Assumptions: A23, A25 (sites are found by name, never by position), A28.
-    """
-    # Step 1: a mapping with exactly the 16 section-4 site names.
-    if not isinstance(config_value, dict) or set(config_value) != set(SECTION_4_EEG_CHANNEL_NAMES):
-        raise ConfigValidationError(
-            f"{config_key} must map exactly the 16 section-4 sites {list(SECTION_4_EEG_CHANNEL_NAMES)} to weights"
-        )
-    # Step 2: each weight in [0, 1].
-    for site_name, weight_value in config_value.items():
-        _require_number(weight_value, f"{config_key}[{site_name}]", minimum=0, minimum_allowed=True)
-        if weight_value > 1:
-            raise ConfigValidationError(f"{config_key}[{site_name}] must be <= 1, got {weight_value!r}")

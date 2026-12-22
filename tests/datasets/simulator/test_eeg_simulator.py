@@ -1,8 +1,7 @@
-"""Unit tests for source_code/datasets/simulator/eeg_simulator.py (REQ-M1-04; A28, A8).
+"""Unit tests for source_code/datasets/simulator/eeg_simulator.py (REQ-M1-04; A28, A8, A20).
 
-C3 mu/beta power must drop >= 30 % below rest during movement, flexion and extension must
-differ in their 16-site ERD pattern, and ERD must deepen with fatigue. Band power is
-computed here in the test (EEG processing is not built in M1).
+Simulated people differ as real people do, so a single person may show almost no drop. The size of the drop is
+therefore checked over many people, and the effect of fatigue against the same person without it.
 """
 
 import numpy as np
@@ -10,104 +9,84 @@ import pytest
 from scipy.signal import butter, sosfiltfilt
 
 from source_code.common.config_loader import load_session_config
-from source_code.datasets.simulator.eeg_simulator import _erd_rhythm_gain, simulate_eeg
-from source_code.datasets.simulator.fatigue_curve import ProtocolPhase, phase_index_at_times
-from source_code.datasets.simulator.simulate_session import build_protocol_timeline
+from source_code.datasets.simulator.eeg_simulator import LEVEL_BIN_S, rhythm_power_gain, simulate_eeg
+from source_code.datasets.simulator.fatigue_curve import ProtocolPhase
+from source_code.datasets.simulator.fit_simulator_model import biomed_like_protocol
 from source_code.datasets.simulator.simulator_config import load_simulator_config
+from source_code.datasets.simulator.simulator_model import draw_person_mix, load_simulator_model
 
-TEST_SEED = 31
-SHORT_PROTOCOL_OVERRIDES = {
-    "baseline_rest_duration_s": 10,
-    "calibration_trial_count": 30,
-    "recovery_rest_durations_min": [0.1],
-    "recovery_test_set_repetition_count": 2,
-}
+CONFIG = load_simulator_config()
+MODEL = load_simulator_model(CONFIG["simulator_model_file"])
+SITE_NAMES = load_session_config()["eeg_channel_names"]
+FATIGUE_BLOCK = [ProtocolPhase(0.0, 10.0, "rest", False)] + [
+    ProtocolPhase(10.0 + repetition, 1.0, ("flexion", "extension")[repetition % 2], True) for repetition in range(160)]
+
+
+def power_gain(phases, duration_s, band_name, seed, **config_changes):
+    """rhythm_power_gain of the person drawn by this seed."""
+    rng = np.random.default_rng(seed)
+    person_mix = draw_person_mix(len(MODEL["biomed_people"]), rng)
+    return rhythm_power_gain(phases, duration_s, band_name, person_mix, dict(CONFIG, **config_changes), rng)
 
 
 @pytest.fixture(scope="module")
-def simulated_eeg():
-    """Dict with EEG, per-sample movement label, set bounds and configs for a short protocol."""
-    session_config = dict(load_session_config(), **SHORT_PROTOCOL_OVERRIDES)
-    simulator_config = load_simulator_config()
-    random_generator = np.random.default_rng(TEST_SEED)
-    protocol_phases, markers = build_protocol_timeline(session_config, simulator_config, random_generator)
-    eeg_sampling_rate_hz = session_config["eeg_sampling_rate_hz"]
-    sample_count = round((protocol_phases[-1].start_s + protocol_phases[-1].duration_s) * eeg_sampling_rate_hz)
-    eeg_uv = simulate_eeg(protocol_phases, sample_count, eeg_sampling_rate_hz, session_config["eeg_channel_names"],
-                          simulator_config, random_generator)
-    movement_labels = np.array([protocol_phase.movement_label for protocol_phase in protocol_phases])
-    sample_time_s = np.arange(sample_count) / eeg_sampling_rate_hz
-    return {
-        "eeg_uv": eeg_uv,
-        "sample_time_s": sample_time_s,
-        "movement_per_sample": movement_labels[phase_index_at_times(protocol_phases, sample_time_s)],
-        "markers": markers,
-        "session_config": session_config,
-        "simulator_config": simulator_config,
-    }
+def two_minutes_eeg():
+    """120 s of one person at 500 Hz with Biomed_SPC timing."""
+    rng = np.random.default_rng(3)
+    phases, _, _ = biomed_like_protocol(rng, 20)
+    return simulate_eeg(phases, 60000, 500, SITE_NAMES, CONFIG, rng)
 
 
-def mu_beta_power_uv2(simulated_eeg):
-    """Per-sample mu + beta power (µV²) on every channel: zero-phase band-pass per band, squared, summed."""
-    simulator_config = simulated_eeg["simulator_config"]
-    sampling_rate_hz = simulated_eeg["session_config"]["eeg_sampling_rate_hz"]
-    band_power_uv2 = np.zeros_like(simulated_eeg["eeg_uv"])
-    for band_key in ("mu_rhythm_band_freq_hz", "beta_rhythm_band_freq_hz"):
-        band_pass_sos = butter(4, simulator_config[band_key], btype="bandpass", fs=sampling_rate_hz, output="sos")
-        band_power_uv2 += sosfiltfilt(band_pass_sos, simulated_eeg["eeg_uv"], axis=1) ** 2
-    return band_power_uv2
+@pytest.mark.parametrize("band_name", ["mu", "beta"])
+def test_typical_person_shows_a_drop_and_people_differ(band_name):
+    """REQ-M1-04: median person 10-60 % below the level before the cue; people spread by more than 10 points."""
+    drops = []
+    for seed in range(60):
+        phases, cues, duration_s = biomed_like_protocol(np.random.default_rng(seed), 40)
+        gain = power_gain(phases, duration_s, band_name, seed).mean(axis=0)
+        window = lambda start_s, end_s: np.mean([gain[round((cue + start_s) / LEVEL_BIN_S):  # noqa: E731
+                                                      round((cue + end_s) / LEVEL_BIN_S)].mean() for cue in cues["flexion"]])
+        drops.append(100 * (window(0.5, 2.5) / window(-1.5, -0.25) - 1))
+    assert -60 < np.median(drops) < -10
+    assert np.std(drops) > 10
 
 
-def erd_fraction_per_site(simulated_eeg, movement_label, sample_mask=None):
-    """ERD = (P_rest - P_move) / P_rest per channel for one movement class (optionally within sample_mask)."""
-    band_power_uv2 = mu_beta_power_uv2(simulated_eeg)
-    movement_per_sample = simulated_eeg["movement_per_sample"]
-    in_movement = movement_per_sample == movement_label
-    if sample_mask is not None:
-        in_movement &= sample_mask
-    rest_power_uv2 = band_power_uv2[:, movement_per_sample == "rest"].mean(axis=1)
-    return (rest_power_uv2 - band_power_uv2[:, in_movement].mean(axis=1)) / rest_power_uv2
+@pytest.mark.parametrize("band_name", ["mu", "beta"])
+def test_erd_deepens_with_fatigue(band_name):
+    """A8: same person, same random draws: fatigue never raises the level, and lowers it more late in the block."""
+    rested = power_gain(FATIGUE_BLOCK, 170, band_name, 5, erd_fatigue_gain=0.0)
+    tired = power_gain(FATIGUE_BLOCK, 170, band_name, 5)
+    ratio = tired / rested
+    assert np.all(ratio <= 1 + 1e-9)
+    assert ratio[:, -100:].mean() < ratio[:, 50:150].mean() < 1
 
 
-def test_c3_mu_beta_power_drops_at_least_30_percent(simulated_eeg):
-    """REQ-M1-04: C3 mu/beta power during flexion and during extension is >= 30 % below rest."""
-    c3_idx = simulated_eeg["session_config"]["eeg_channel_names"].index("C3")
-    for movement_label in ("flexion", "extension"):
-        assert erd_fraction_per_site(simulated_eeg, movement_label)[c3_idx] >= 0.30
+def test_average_power_matches_the_measured_person():
+    """A28: with the timing of the real recordings, the rhythm level averages to 1 (= the measured power)."""
+    averages = []
+    for seed in range(40):
+        phases, _, duration_s = biomed_like_protocol(np.random.default_rng(seed))
+        averages.append(power_gain(phases, duration_s, "mu", seed).mean())
+    assert np.mean(averages) == pytest.approx(1.0, abs=0.1)
 
 
-def test_flexion_and_extension_erd_patterns_differ(simulated_eeg):
-    """REQ-M1-04, A28: the 16-site ERD vectors of flexion and extension correlate clearly below 1 (< 0.9)."""
-    flexion_erd = erd_fraction_per_site(simulated_eeg, "flexion")
-    extension_erd = erd_fraction_per_site(simulated_eeg, "extension")
-    assert np.corrcoef(flexion_erd, extension_erd)[0, 1] < 0.9
+def test_neighbouring_sites_share_signal(two_minutes_eeg):
+    """A28: neighbouring sites correlate clearly (real people 0.89-0.96); the old simulator gave 0."""
+    filtered = sosfiltfilt(butter(4, (4, 40), btype="bandpass", fs=500, output="sos"), two_minutes_eeg, axis=1)
+    correlation = np.corrcoef(filtered)
+    pairs = [("C3", "C1"), ("C1", "Cz"), ("Cz", "C2"), ("C2", "C4"), ("FC3", "C3"), ("C3", "CP3"), ("C5", "C3")]
+    assert np.median([correlation[SITE_NAMES.index(a), SITE_NAMES.index(b)] for a, b in pairs]) > 0.8
 
 
-def test_erd_deepens_with_fatigue(simulated_eeg):
-    """REQ-M1-04, A8: C3 flexion ERD in the last fatigue set is deeper than in the first."""
-    c3_idx = simulated_eeg["session_config"]["eeg_channel_names"].index("C3")
-    first_recovery_s = next(marker.time_s for marker in simulated_eeg["markers"]
-                            if marker.label == "recovery_rest_start")
-    set_bounds_s = [(start_marker.time_s, end_marker.time_s) for start_marker, end_marker in zip(
-        [marker for marker in simulated_eeg["markers"] if marker.label == "set_start"],
-        [marker for marker in simulated_eeg["markers"] if marker.label == "set_end"], strict=True)
-        if end_marker.time_s <= first_recovery_s]
-    sample_time_s = simulated_eeg["sample_time_s"]
-    set_erd = [erd_fraction_per_site(simulated_eeg, "flexion",
-                                     (sample_time_s >= start_s) & (sample_time_s < end_s))[c3_idx]
-               for start_s, end_s in (set_bounds_s[0], set_bounds_s[-1])]
-    assert set_erd[1] > set_erd[0]
+def test_layout_and_level_are_plausible(two_minutes_eeg):
+    """REQ-M1-04: 16 finite rows with an SD inside the 1-100 µV range that M2 expects."""
+    assert two_minutes_eeg.shape == (16, 60000) and np.all(np.isfinite(two_minutes_eeg))
+    assert np.all((two_minutes_eeg.std(axis=1) > 1) & (two_minutes_eeg.std(axis=1) < 100))
 
 
-def test_weights_are_looked_up_by_site_name(simulated_eeg):
-    """A25: reversing the channel-name order reverses the ERD gain rows (sites found by name, never by index)."""
-    session_config, simulator_config = simulated_eeg["session_config"], simulated_eeg["simulator_config"]
-    flexion_phase = [ProtocolPhase(0.0, 1.0, "flexion", False)]
-    forward_names = session_config["eeg_channel_names"]
-    forward_gain = _erd_rhythm_gain(flexion_phase, 500, 500, forward_names, simulator_config)
-    reversed_gain = _erd_rhythm_gain(flexion_phase, 500, 500, list(reversed(forward_names)), simulator_config)
-    assert np.array_equal(reversed_gain, forward_gain[::-1])
-    c3_idx = forward_names.index("C3")
-    c3_flexion_weight = simulator_config["erd_spatial_weights_flexion"]["C3"]
-    expected_c3_gain = 1 - c3_flexion_weight * simulator_config["erd_depth_fraction"]
-    assert np.allclose(forward_gain[c3_idx], expected_c3_gain)
+def test_sites_are_looked_up_by_name():
+    """A25: reversing the channel-name order reverses the rows and changes nothing else."""
+    phases = [ProtocolPhase(0.0, 5.0, "rest", False), ProtocolPhase(5.0, 3.0, "flexion", False)]
+    forward, reverse = (simulate_eeg(phases, 4000, 500, names, CONFIG, np.random.default_rng(2))
+                        for names in (SITE_NAMES, SITE_NAMES[::-1]))
+    assert np.array_equal(reverse, forward[::-1])

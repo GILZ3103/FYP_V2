@@ -1,0 +1,41 @@
+simulator mu flexion: 13 trials
+simulator mu extension: 13 trials
+simulator beta flexion: 13 trials
+simulator beta extension: 13 trials
+Biomed_SPC S01: 52 extension trials, 52 kept (beta)
+Biomed_SPC S02: 53 extension trials, 53 kept (beta)
+Biomed_SPC S03: 51 extension trials, 51 kept (beta)
+Biomed_SPC S04: 52 extension trials, 52 kept (beta)
+Biomed_SPC S05: 53 extension trials, 53 kept (beta)
+Biomed_SPC S06: 52 extension trials, 51 kept (beta)
+Biomed_SPC S07: 52 extension trials, 52 kept (beta)
+Biomed_SPC S08: 52 extension trials, 52 kept (beta)
+Biomed_SPC S09: 52 extension trials, 52 kept (beta)
+C3 mu flexion: simulator -59 % | Biomed_SPC median -35 %, per subject [-9, -35, -39, -17, -48, -41, -27, -78, 30]
+C3 mu extension: simulator -64 % | Biomed_SPC median -1 %, per subject [-1, -32, -42, 18, 17, -49, 9, -80, 10]
+C3 beta flexion: simulator -66 % | Biomed_SPC median -28 %, per subject [-22, -22, -57, -57, -56, -23, -28, -37, -13]
+C3 beta extension: simulator -68 % | Biomed_SPC median -34 %, per subject [-27, -50, -56, -50, -37, -31, -22, -34, -1]
+adjacent-site correlation 4-40 Hz: simulator 0.00 | Biomed_SPC median 0.93
+simulator mu: mean |flexion - extension| over sites = 20 points
+   flexion   FC3:-54 FC1:-64 FC2:-6 FC4:-19 C5:-40 C3:-59 C1:-50 Cz:-24 C2:19 C4:-16 C6:-6 CP3:13 CP1:-11 CPz:-20 CP2:5 CP4:18
+   extension FC3:-46 FC1:-24 FC2:-6 FC4:-9 C5:-53 C3:-64 C1:-62 Cz:8 C2:26 C4:-2 C6:12 CP3:-71 CP1:-56 CPz:-35 CP2:2 CP4:5
+simulator beta: mean |flexion - extension| over sites = 21 points
+   flexion   FC3:-61 FC1:-57 FC2:3 FC4:-19 C5:-45 C3:-66 C1:-37 Cz:-33 C2:-4 C4:-13 C6:-22 CP3:-16 CP1:-11 CPz:-16 CP2:-16 CP4:-19
+   extension FC3:-19 FC1:-6 FC2:0 FC4:6 C5:-56 C3:-68 C1:-36 Cz:-15 C2:-1 C4:-0 C6:-3 CP3:-68 CP1:-62 CPz:-22 CP2:-6 CP4:5
+Biomed_SPC mu: mean |flexion - extension| over sites = 12 points
+   flexion   FC3:-28 FC1:-38 FC2:-33 FC4:-30 C5:-21 C3:-34 C1:-39 Cz:-33 C2:-27 C4:-32 C6:-30 CP3:-46 CP1:-52 CPz:-41 CP2:-36 CP4:-31
+   extension FC3:-19 FC1:-32 FC2:-23 FC4:-21 C5:-8 C3:-16 C1:-33 Cz:-23 C2:-16 C4:-12 C6:-16 CP3:-21 CP1:-37 CPz:-27 CP2:-31 CP4:-18
+Biomed_SPC beta: mean |flexion - extension| over sites = 4 points
+   flexion   FC3:-26 FC1:-32 FC2:-33 FC4:-24 C5:-17 C3:-33 C1:-35 Cz:-31 C2:-33 C4:-26 C6:-14 CP3:-39 CP1:-39 CPz:-33 CP2:-26 CP4:-24
+   extension FC3:-24 FC1:-24 FC2:-28 FC4:-24 C5:-15 C3:-36 C1:-39 Cz:-29 C2:-26 C4:-28 C6:-18 CP3:-29 CP1:-36 CPz:-35 CP2:-29 CP4:-23
+EMG RMS 20-450 Hz, median over trials, biceps / triceps (uV)
+SKIPPED Kueper BS34D multi_set11: expected 2 EMG start/stop triggers (S 1) in the EEG markers, found 1; EEG and EMG cannot be aligned for this run
+simulator  flexion   61.9 /    2.2   extension    2.2 /   62.1   triceps flexion:extension 4 %, biceps extension:flexion 4 %
+AA56D      flexion    7.8 /    7.9   extension    7.5 /    6.6   triceps flexion:extension 118 %, biceps extension:flexion 96 %
+AC17D      flexion   16.2 /   18.8   extension   16.5 /   19.3   triceps flexion:extension 97 %, biceps extension:flexion 102 %
+AJ05D      flexion   22.5 /   26.7   extension   12.5 /   17.6   triceps flexion:extension 152 %, biceps extension:flexion 55 %
+AQ59D      flexion    9.4 /   18.8   extension    8.6 /   15.1   triceps flexion:extension 124 %, biceps extension:flexion 92 %
+AW59D      flexion   13.4 /    9.7   extension   12.7 /   11.5   triceps flexion:extension 84 %, biceps extension:flexion 95 %
+AY63D      flexion   15.2 /   28.9   extension    9.9 /   21.7   triceps flexion:extension 133 %, biceps extension:flexion 65 %
+BS34D      flexion   27.9 /   17.3   extension   12.2 /   19.3   triceps flexion:extension 90 %, biceps extension:flexion 44 %
+BY74D      flexion   29.4 /   24.9   extension   22.0 /   16.6   triceps flexion:extension 150 %, biceps extension:flexion 75 %
