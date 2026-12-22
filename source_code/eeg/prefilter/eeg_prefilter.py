@@ -62,6 +62,8 @@ def filter_eeg_recording(eeg_uv, sampling_rate_hz, session_config):
         )
 
     # Step 3: Flow 7.3, stage 2-3: zero-phase notch, then zero-phase band-pass.
+    # → notch_filter_zero_phase: source_code/common/notch_filter.py
+    # → bandpass_filter_zero_phase: source_code/common/bandpass_filter.py
     notched_uv = notch_filter_zero_phase(
         eeg_array, target_rate_hz, session_config["notch_freq_hz"], session_config["notch_quality_factor"]
     )
@@ -70,6 +72,7 @@ def filter_eeg_recording(eeg_uv, sampling_rate_hz, session_config):
     )
 
     # Step 4: Flow 7.3, stage 4: common average reference.
+    # → apply_common_average_reference: source_code/eeg/prefilter/common_average_reference.py
     return bandpassed_uv, apply_common_average_reference(bandpassed_uv)
 
 
@@ -94,6 +97,8 @@ def filter_eeg_chunk(eeg_chunk_uv, sampling_rate_hz, session_config, chain_state
         raise ValueError("eeg_chunk_uv holds NaN or inf")
 
     # Step 2: causal notch then causal band-pass, carrying filter states between chunks.
+    # → notch_filter_causal: source_code/common/notch_filter.py
+    # → bandpass_filter_causal: source_code/common/bandpass_filter.py
     chain_state = chain_state or {"notch_states": None, "bandpass_states": None}
     notched_uv, notch_states = notch_filter_causal(
         chunk_array, sampling_rate_hz, session_config["notch_freq_hz"], session_config["notch_quality_factor"],
@@ -105,6 +110,7 @@ def filter_eeg_chunk(eeg_chunk_uv, sampling_rate_hz, session_config, chain_state
     )
 
     # Step 3: CAR, then hand back the states for the next chunk.
+    # → apply_common_average_reference: source_code/eeg/prefilter/common_average_reference.py
     return apply_common_average_reference(bandpassed_uv), {
         "notch_states": notch_states,
         "bandpass_states": bandpass_states,
@@ -127,14 +133,17 @@ def prefilter_eeg_windows(eeg_uv, sampling_rate_hz, session_config, window_purpo
     window_length_s, step_s = session_config[window_length_key], session_config[step_key]
 
     # Step 2: filter the whole recording (stages 2-4).
+    # → filter_eeg_recording: this file
     bandpassed_uv, referenced_uv = filter_eeg_recording(eeg_uv, sampling_rate_hz, session_config)
 
     # Step 3: Flow 7.3, stage 6: cut both arrays on the same grid.
+    # → cut_sliding_windows: source_code/common/sliding_windows.py
     target_rate_hz = session_config["eeg_sampling_rate_hz"]
     bandpassed_windows = cut_sliding_windows(bandpassed_uv, target_rate_hz, window_length_s, step_s, signal_start_time_s)
     referenced_windows = cut_sliding_windows(referenced_uv, target_rate_hz, window_length_s, step_s, signal_start_time_s)
 
     # Step 4: Flow 7.3, stage 5: flat rule on band-passed (before CAR), amplitude rule on referenced (A39).
+    # → flag_eeg_artefact_windows: source_code/eeg/prefilter/artefact_flags.py
     artefact_flags = flag_eeg_artefact_windows(
         bandpassed_windows.windows_uv, referenced_windows.windows_uv, session_config
     )

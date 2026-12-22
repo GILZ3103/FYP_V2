@@ -59,7 +59,8 @@ POWER_SMOOTHING_S = 0.5
 
 # Measuring choices for the simulator check (REQ-M2-09), not pipeline settings.
 MAINS_AMPLITUDE_UV = 20.0
-ACTIVE_BICEPS_SD_UV = 25.0             # half of the simulated fresh level (50 µV)
+EXTRA_SIMULATED_PEOPLE_SEEDS = (1, 2, 3, 4)   # each seed is a different simulated person (A27, A28)
+PHASE_EDGE_MARGIN_S = 0.25             # a window counts as flexion when its middle is this far inside the phase
 
 # Measuring choices for the blink check (REQ-M2-10); the agreed ones are the blink_* keys in session.yaml.
 BLINK_WIDTH_RANGE_S = (0.05, 0.5)      # at half height
@@ -382,7 +383,7 @@ def mains_leftover_db(mains_freq_hz, session_config):
 
 
 def median_frequency_by_level(recording, session_config):
-    """Biceps median frequency (Hz) of active 1 s windows before and after the filter, per true fatigue level.
+    """Biceps median frequency (Hz) of the 1 s flexion windows before and after the filter, per true fatigue level.
 
     Output: list of (level name, window count, MDF before, MDF after). Report only (A27).
     """
@@ -391,7 +392,15 @@ def median_frequency_by_level(recording, session_config):
     after = prefilter_emg_windows(recording.emg_uv, rate_hz, session_config, "fatigue")
     before_uv = cut_sliding_windows(recording.emg_uv, rate_hz, session_config["fatigue_window_length_s"],
                                     session_config["fatigue_step_s"]).windows_uv[:, 0]
-    is_active = before_uv.std(axis=1) > ACTIVE_BICEPS_SD_UV
+
+    # Flexion windows come from the markers: no µV limit fits every person, and there are bursts at rest too.
+    middle_times_s = after.window_end_times_s - session_config["fatigue_window_length_s"] / 2
+    phases = [marker for marker in recording.markers if marker.label in ("rest", "flexion", "extension")]
+    phase_ends_s = [marker.time_s for marker in phases[1:]] + [np.inf]
+    is_flexion = np.zeros(middle_times_s.size, dtype=bool)
+    for phase, end_s in zip(phases, phase_ends_s):
+        if phase.label == "flexion":
+            is_flexion |= (middle_times_s >= phase.time_s + PHASE_EDGE_MARGIN_S) & (middle_times_s <= end_s - PHASE_EDGE_MARGIN_S)
 
     # Step 2: median frequency = the frequency that splits the power in half.
     def median_frequency_hz(windows_uv):
@@ -400,12 +409,11 @@ def median_frequency_by_level(recording, session_config):
         return frequencies_hz[(cumulative >= cumulative[:, -1:] / 2).argmax(axis=1)]
 
     # Step 3: group by the known fatigue in the middle of each window.
-    middle_times_s = after.window_end_times_s - session_config["fatigue_window_length_s"] / 2
     fatigue = np.interp(middle_times_s, recording.fatigue_time_s, recording.fatigue_true)
     levels = np.digitize(fatigue, [session_config["level_cutoff_low"], session_config["level_cutoff_high"]])
     rows = []
     for level_index, level_name in enumerate(("low", "moderate", "high")):
-        chosen = is_active & (levels == level_index)
+        chosen = is_flexion & (levels == level_index)
         if chosen.any():
             rows.append((level_name, chosen.sum(), median_frequency_hz(before_uv[chosen]).mean(),
                          median_frequency_hz(after.windows_uv[chosen, 0]).mean()))
@@ -458,7 +466,11 @@ def simulator_numbers(recording, session_config):
         overlap = correlate(live_envelope - live_envelope.mean(), offline_envelope - offline_envelope.mean(), method="fft")
         delay_ms[signal_name] = 1000 * (overlap.argmax() - (sample_count - 1)) / rate_hz
 
+    def mean_site_correlation(eeg_uv):
+        return np.corrcoef(eeg_uv)[np.triu_indices(len(eeg_uv), 1)].mean()
+
     return {
+        "site_correlation": (mean_site_correlation(bandpassed_uv), mean_site_correlation(referenced_uv)),
         "flagged": flagged, "window_count": window_count, "expected_window_count": expected_window_count,
         "max_pair_difference_ms": 1000 * max(pair_differences_s),
         "max_channel_mean_uv": np.abs(referenced_uv.mean(axis=0)).max(),
@@ -513,6 +525,10 @@ def run_simulator_check(session_config):
     folder.mkdir(parents=True, exist_ok=True)
     recording = simulate_session(session_config, load_simulator_config())
     numbers = simulator_numbers(recording, session_config)
+    people = [(recording, numbers)]
+    for seed in EXTRA_SIMULATED_PEOPLE_SEEDS:
+        other_recording = simulate_session(session_config, load_simulator_config(), seed)
+        people.append((other_recording, simulator_numbers(other_recording, session_config)))
     channel_numbers = plot_whole_run(recording, session_config, "µV", "Simulated session: before and after filtering",
                                      folder / "before_after_whole_run.png", SIMULATED_NOTE)
     plot_simulator_spectrum(recording, session_config, folder / "spectrum_before_after.png")
@@ -532,14 +548,23 @@ def run_simulator_check(session_config):
         f"Re-reference: largest mean over channels {numbers['max_channel_mean_uv']:.1e} µV (should be 0).",
         f"EEG SD per site after the filter: {sd_uv.min():.1f} to {sd_uv.max():.1f} µV (must be 1-100 µV, A34); "
         f"largest value {numbers['largest_eeg_uv']:.0f} µV (artefact limit {session_config['eeg_artefact_amplitude_uv']} µV).",
+        f"Mean correlation between the 16 sites: {numbers['site_correlation'][0]:.2f} before the average reference, "
+        f"{numbers['site_correlation'][1]:.2f} after.",
         f"Windows flagged: decoder {numbers['flagged']['decoder']}, ERD {numbers['flagged']['erd']}.",
         "Window counts (measured / formula): " + ", ".join(
             f"{name} {count} / {numbers['expected_window_count'][name]}" for name, count in numbers["window_count"].items()) + ".",
         f"Largest EEG-EMG window end difference: {numbers['max_pair_difference_ms']:.1f} ms (limit 1 ms).",
     ]
-    table = ["", "| True fatigue level | Active biceps windows | Median frequency before (Hz) | after (Hz) |", "|---|---|---|---|"]
-    table += [f"| {level} | {count} | {before_hz:.1f} | {after_hz:.1f} |"
-              for level, count, before_hz, after_hz in median_frequency_by_level(recording, session_config)]
+    table = ["", "| Simulated person | Largest EEG (µV) | Decoder windows flagged | EEG SD per site (µV) | C3 8-12 Hz kept (dB) "
+             "| Biceps 90-110 Hz kept (dB) | Biceps median frequency, low fatigue: before / after (Hz) | high fatigue: before / after (Hz) |",
+             "|---|---|---|---|---|---|---|---|"]
+    for person, result in people:
+        frequencies = {level: f"{before_hz:.1f} / {after_hz:.1f}" for level, _, before_hz, after_hz
+                       in median_frequency_by_level(person, session_config)}
+        table.append(f"| {person.participant_code} | {result['largest_eeg_uv']:.0f} | {result['flagged']['decoder']} of "
+                     f"{result['window_count']['EEG decoder']} | {result['eeg_sd_uv'].min():.1f}-{result['eeg_sd_uv'].max():.1f} "
+                     f"| {result['eeg_mu_change_db']:+.2f} | {result['emg_100hz_change_db']:+.2f} "
+                     f"| {frequencies.get('low', '-')} | {frequencies.get('high', '-')} |")
     write_summary(folder, "simulated session (REQ-M2-09)", recording, session_config, channel_numbers,
                   ["before_after_whole_run.png", "spectrum_before_after.png"], lines, table, SIMULATED_NOTE)
 

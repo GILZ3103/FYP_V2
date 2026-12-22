@@ -34,6 +34,8 @@ def notch_filter_zero_phase(signal_uv, sampling_rate_hz, notch_freq_hz, notch_qu
     """Zero-phase notch (offline). Inputs: signal_uv (C, N) uV; rate Hz; notch Hz; Q.
     Output: (C, N) uV. Flow 7.3 stage 2. Assumptions: A36, A38."""
     # Step 1: design and run.
+    # → design_notch_sos: this file
+    # → apply_sos_zero_phase: source_code/common/bandpass_filter.py
     return apply_sos_zero_phase(design_notch_sos(notch_freq_hz, notch_quality_factor, sampling_rate_hz), signal_uv)
 
 
@@ -42,5 +44,7 @@ def notch_filter_causal(signal_chunk_uv, sampling_rate_hz, notch_freq_hz, notch_
     """Causal notch of one chunk (live). Output: (chunk uV, section_states (1, C, 2)).
     Flow 7.5 stage 3. Assumptions: A36, A37, A38."""
     # Step 1: design and run.
+    # → design_notch_sos: this file
+    # → apply_sos_causal: source_code/common/bandpass_filter.py
     sos = design_notch_sos(notch_freq_hz, notch_quality_factor, sampling_rate_hz)
     return apply_sos_causal(sos, signal_chunk_uv, section_states)

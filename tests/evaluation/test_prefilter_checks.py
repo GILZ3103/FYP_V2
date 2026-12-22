@@ -5,11 +5,12 @@ import pytest
 
 from source_code.common.bandpass_filter import bandpass_filter_zero_phase
 from source_code.common.config_loader import load_session_config
+from source_code.datasets.session_recording import Marker, SessionRecording
 from source_code.datasets.simulator.simulate_session import simulate_session
 from source_code.datasets.simulator.simulator_config import load_simulator_config
 from source_code.eeg.prefilter.eeg_prefilter import filter_eeg_recording
 from source_code.evaluation.prefilter_checks import (
-    blink_leak_ratio, cut_epochs, detect_blinks, mains_leftover_db, simulator_numbers,
+    blink_leak_ratio, cut_epochs, detect_blinks, mains_leftover_db, median_frequency_by_level, simulator_numbers,
 )
 
 EYE_RATE_HZ = 250.0
@@ -76,6 +77,30 @@ def test_mains_leftover_is_below_minus_30_db(session_config):
     assert drifted_db["EMG live"] == pytest.approx(-18.5, abs=1.0)   # A38
 
 
+def test_median_frequency_reads_flexion_windows_only(session_config):
+    """REQ-M2-09: a weak 60 Hz flexion tone gives 60 Hz although rest and extension hold a stronger 120 Hz tone."""
+    # Step 1: 4 s phases; the flexion tone is the weakest part, so an amplitude limit would pick the wrong windows.
+    phase_labels = ["rest", "flexion", "extension"] * 4
+    time_s = np.arange(4000 * len(phase_labels)) / 1000.0
+    is_flexion = np.repeat([label == "flexion" for label in phase_labels], 4000)
+    emg_uv = np.where(is_flexion, 5 * np.sin(2 * np.pi * 60 * time_s), 50 * np.sin(2 * np.pi * 120 * time_s))
+    recording = SessionRecording(
+        eeg_uv=np.zeros((16, time_s.size // 2)), eeg_sampling_rate_hz=500.0,
+        eeg_channel_names=session_config["eeg_channel_names"],
+        emg_uv=np.stack([emg_uv, emg_uv]), emg_sampling_rate_hz=1000.0, emg_channel_names=["biceps", "triceps"],
+        markers=[Marker(4.0 * index, label) for index, label in enumerate(phase_labels)], source="simulator",
+        participant_code="SIM-0", fatigue_true=np.zeros(time_s.size), fatigue_time_s=time_s,
+    )
+
+    # Step 2: only windows whose middle is inside a flexion phase count; the few at the edges still hold some 120 Hz.
+    config = {**session_config, "fatigue_window_length_s": 0.5}
+    (level, window_count, before_hz, after_hz), = median_frequency_by_level(recording, config)
+    assert level == "low"
+    assert 24 <= window_count <= 32
+    assert before_hz == pytest.approx(60.0, abs=4.0)
+    assert after_hz == pytest.approx(60.0, abs=4.0)
+
+
 def test_simulator_numbers_meet_the_window_and_unit_checks(session_config):
     """REQ-M2-09: on a short simulated session no window is flagged, EEG and EMG windows pair up, SD is in µV range."""
     short_config = {**session_config, "baseline_rest_duration_s": 10, "calibration_trial_count": 6,
@@ -85,6 +110,7 @@ def test_simulator_numbers_meet_the_window_and_unit_checks(session_config):
     assert numbers["window_count"] == numbers["expected_window_count"]
     assert numbers["max_pair_difference_ms"] <= 1.0 + 1e-6   # half an EEG sample (A35)
     assert numbers["max_channel_mean_uv"] < 1e-9
+    assert numbers["site_correlation"][0] > 0.5 > numbers["site_correlation"][1]   # shared signal, removed by CAR (A28)
     assert all(1.0 <= sd_uv <= 100.0 for sd_uv in numbers["eeg_sd_uv"])
     assert abs(numbers["eeg_mu_change_db"]) <= 1.0
     assert abs(numbers["emg_100hz_change_db"]) <= 1.0
