@@ -75,6 +75,16 @@ SECTIONS_9_TO_11_CONSTANT_VALUES = {
 }
 
 
+# M2 blink check (5 keys; Sponsor decisions D7, D8 at M2 G1).
+BLINK_CHECK_VALUES = {
+    "blink_eog_band_freq_hz": [1, 10],
+    "blink_peak_mad_multiplier": 5,
+    "blink_min_separation_s": 0.3,
+    "blink_epoch_s": [-0.5, 0.5],
+    "blink_leak_max_ratio": 0.10,
+}
+
+
 @pytest.fixture(scope="module")
 def session_config():
     """config/session.yaml loaded through the validating loader."""
@@ -95,6 +105,15 @@ def test_every_section_9_to_11_constant_has_its_value(session_config, config_key
     assert session_config[config_key] == SECTIONS_9_TO_11_CONSTANT_VALUES[config_key]
 
 
+@pytest.mark.parametrize("config_key", list(BLINK_CHECK_VALUES))
+def test_every_blink_check_key_has_its_value(session_config, config_key):
+    """REQ-M2-10: blink-check key config_key is present with the value approved at M2 G1."""
+    assert config_key in session_config
+    assert session_config[config_key] == BLINK_CHECK_VALUES[config_key]
+
+
 def test_session_yaml_has_no_unlisted_keys(session_config):
-    """REQ-M0-01: session.yaml holds exactly the 32 + 20 listed keys, nothing else."""
-    assert set(session_config) == set(SECTION_8_CONFIG_VALUES) | set(SECTIONS_9_TO_11_CONSTANT_VALUES)
+    """REQ-M0-01: session.yaml holds exactly the 32 + 20 + 5 listed keys, nothing else."""
+    assert set(session_config) == (
+        set(SECTION_8_CONFIG_VALUES) | set(SECTIONS_9_TO_11_CONSTANT_VALUES) | set(BLINK_CHECK_VALUES)
+    )

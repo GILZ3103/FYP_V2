@@ -1,6 +1,8 @@
-# M2 pre-filter: Kueper AA56D multi_set1
+# Before and after filtering: Kueper AA56D multi_set1
 
 Development check, public data: proves the code, not the method. Made by [prefilter_checks.py](../../../prefilter_checks.py).
+
+Filters used: EEG = 50 Hz notch + 4-40 Hz band-pass + average reference; EMG = 50 Hz notch + 20-450 Hz band-pass.
 
 | Channel | Unit | Raw mean | Raw SD | Filtered mean | Filtered SD |
 |---|---|---|---|---|---|

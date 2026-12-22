@@ -837,6 +837,7 @@ Mode: One piece of work
 | EEG channel check | stream channels ≠ config list | Stop with an error | source_code/acquisition/lsl_eeg_stream.py |
 | Impedance | any EEG electrode > 10 kΩ | Refit before recording | protocol |
 | Artefact | channel SD < 0.5 µV, or \|amplitude\| > 100 µV | Drop the window | source_code/eeg/prefilter/artefact_flags.py |
+| Blink check (evaluation only) | leftover blink > 0.10 of the blink at the eye, at any EEG site | Sponsor chooses ICA or EOG regression, offline only | source_code/evaluation/prefilter_checks.py (`blink_*` keys in config/session.yaml) |
 | EMG onset | envelope > rest mean + 3 SD for ≥ 50 ms | Mark movement onset | source_code/coupling/onset_latency.py |
 | ERD onset | C3 mu/beta power ≥ 30% below rest | Mark cortical onset | source_code/coupling/onset_latency.py |
 | Load check | RMS up and MDF up together | Flag the window as extra load and leave it out of fatigue | source_code/emg/fatigue_features/ |
@@ -950,7 +951,7 @@ Each milestone runs the five phases of P1 (Identify → Design → Validate → 
 | M10 | Database and lifetime report | source_code/report/ | Twin Engineer, Signal QA Engineer, Evaluation Scientist | Report regenerates identically from the database; checker rejects an altered number | Report produced from the database |
 | S1–S4 | Stretch (after M10) | Training sequence (S1), Remotion video (S2), feedback report (S3), camera rep counting (S4) | as needed | per item | User approves each one |
 
-**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)). M2–M10 and S1–S4 open.
+**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)). M2 done 2026-12-22 (331 tests pass; 10 of 10 requirements met, accepted by the Sponsor, [M2 report](source_code/evaluation/results/02_prefilter/M2_report.md)). M3–M10 and S1–S4 open.
 
 ## 14. Validation check per stage
 

@@ -82,3 +82,11 @@ recovery_test_set_repetition_count: 5      # §11 protocol step 5; ASSUMPTION A1
 
 # ── MASTERPLAN section 2: deliverables ───────────────────────────────────────
 dominance_fixed_alpha: 0.5                 # §2 (fixed-α comparison); ASSUMPTION A16 → Documentation/ASSUMPTIONS.md#a16
+
+# ── M2 blink check (REQ-M2-10; Sponsor decisions D7, D8 at M2 G1) ─────────────
+# Evaluation only: read by source_code/evaluation/prefilter_checks.py, never by the live pipeline.
+blink_eog_band_freq_hz: [1, 10]            # D8; ASSUMPTION A40 → Documentation/ASSUMPTIONS.md#a40
+blink_peak_mad_multiplier: 5               # D8; peak height above the median, in robust SDs (1.4826 × MAD)
+blink_min_separation_s: 0.3                # D8
+blink_epoch_s: [-0.5, 0.5]                 # D8; around each blink peak
+blink_leak_max_ratio: 0.10                 # D7; pass mark per site; ASSUMPTION A40 → Documentation/ASSUMPTIONS.md#a40
