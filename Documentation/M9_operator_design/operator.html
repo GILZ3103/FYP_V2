@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Operator screen, live dashboard</title>
+<style>
+body{margin:0}
+a{color:#1b1f24}a:hover{color:#55606b}
+button,select{font-family:inherit}
+button:focus-visible,select:focus-visible{outline:3px solid #1b1f24;outline-offset:2px}
+/* Preview tools and style table: not part of the 1536 x 864 screen */
+.tools,.spec{width:1536px;box-sizing:border-box;padding:12px 20px;font:15px/22px "Segoe UI",system-ui,sans-serif;color:#1b1f24}
+.tools button{height:36px;padding:0 14px;margin-right:8px;font-size:15px;background:#fff;color:#1b1f24;border:1px solid #8a949e;border-radius:6px}
+.tools button[aria-pressed=true]{background:#1b1f24;color:#fff}
+.spec{display:flex;gap:64px;align-items:flex-start}.spec h2{font-size:20px;margin:16px 0 8px}.spec td{padding:4px 20px 4px 0;border-bottom:1px solid #e3e7ea}
+</style>
+</head>
+<body>
+<div class="tools" id="tools"></div>
+<div id="screen"></div>
+<div class="spec"><div><h2>Colours</h2><table><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#eef1f4" stroke="#8a949e"/></svg></td><td>Page background</td><td><code>#eef1f4</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#ffffff" stroke="#8a949e"/></svg></td><td>Panel</td><td><code>#ffffff</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#1b1f24" stroke="#8a949e"/></svg></td><td>Main text, Stop session button</td><td><code>#1b1f24</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#55606b" stroke="#8a949e"/></svg></td><td>Secondary text</td><td><code>#55606b</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#8a949e" stroke="#8a949e"/></svg></td><td>Control border</td><td><code>#8a949e</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#d5dade" stroke="#8a949e"/></svg></td><td>Neutral tag and Borg cell</td><td><code>#d5dade</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#e3e7ea" stroke="#8a949e"/></svg></td><td>Divider and trace baseline</td><td><code>#e3e7ea</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#cfe1f6" stroke="#8a949e"/></svg></td><td>Muscle: rest</td><td><code>#cfe1f6</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#338ced" stroke="#8a949e"/></svg></td><td>Muscle: middle</td><td><code>#338ced</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#0b3f86" stroke="#8a949e"/></svg></td><td>Muscle: most active</td><td><code>#0b3f86</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#1f6fc9" stroke="#8a949e"/></svg></td><td>Muscle trace</td><td><code>#1f6fc9</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#f8e3ee" stroke="#8a949e"/></svg></td><td>Brain: 0 %</td><td><code>#f8e3ee</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#d067a2" stroke="#8a949e"/></svg></td><td>Brain: middle</td><td><code>#d067a2</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#7a1f52" stroke="#8a949e"/></svg></td><td>Brain: 60 %</td><td><code>#7a1f52</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#b8448a" stroke="#8a949e"/></svg></td><td>Brain trace</td><td><code>#b8448a</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#0aac23" stroke="#8a949e"/></svg></td><td>Level LOW</td><td><code>#0aac23</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#fbb315" stroke="#8a949e"/></svg></td><td>Level MODERATE</td><td><code>#fbb315</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#dc3c3d" stroke="#8a949e"/></svg></td><td>Level HIGH, outline and limit line</td><td><code>#dc3c3d</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#b3261e" stroke="#8a949e"/></svg></td><td>HIGH badge and pop-up fill</td><td><code>#b3261e</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#fbe4e2" stroke="#8a949e"/></svg></td><td>Banner fill</td><td><code>#fbe4e2</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#8f1d16" stroke="#8a949e"/></svg></td><td>Banner text</td><td><code>#8f1d16</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#cfd5da" stroke="#8a949e"/></svg></td><td>Muscle without a sensor</td><td><code>#cfd5da</code></td></tr><tr><td><svg width="28" height="18" aria-hidden="true"><rect x=".5" y=".5" width="27" height="17" fill="#eceff2" stroke="#8a949e"/></svg></td><td>Arm skin</td><td><code>#eceff2</code></td></tr></table></div><div><h2>Sizes</h2><table><tr><td>Fatigue score</td><td>124 px, weight 600</td></tr><tr><td>Action word</td><td>50 px, weight 600</td></tr><tr><td>Pop-up title</td><td>44 px, weight 600</td></tr><tr><td>Cue, time, level badge, muscle values</td><td>26 px</td></tr><tr><td>Set, repetition, muscle summary</td><td>20 px</td></tr><tr><td>Banner</td><td>19 px, weight 600</td></tr><tr><td>Panel titles</td><td>16 px</td></tr><tr><td>Body text</td><td>15 px</td></tr><tr><td>Small captions</td><td>13 px</td></tr><tr><td>Site names</td><td>11 px</td></tr><tr><td>Screen margin / gap between panels</td><td>20 px / 16 px</td></tr><tr><td>Panel padding / corner radius</td><td>12 to 24 px / 10 px</td></tr><tr><td>Trace line / trend line</td><td>1 px / 3 px</td></tr><tr><td>Stop session, pop-up buttons</td><td>56 px high</td></tr><tr><td>End block, Check electrodes</td><td>44 px high</td></tr><tr><td>Signal menu</td><td>124 × 40 px</td></tr><tr><td>Scale buttons</td><td>36 × 36 px</td></tr></table></div></div>
+
+<!-- MARKUP of the screen. {{name}} is filled in from renderVals() below. -->
+<script type="text/template" id="tpl">
+<section id="live" style="width: 1536px; height: 864px; box-sizing: border-box; padding: 20px; background: #eef1f4; color: #1b1f24; font-family: 'Segoe UI', 'Open Sans', system-ui, sans-serif; display: flex; flex-direction: column; gap: 16px; font-size: 15px">
+
+<div style="height: 56px; flex: none; display: flex; align-items: center; gap: 28px; white-space: nowrap">
+<div style="display: flex; gap: 14px; color: #55606b"><b data-field="participant_code" style="color: #1b1f24">P01</b><span data-field="session_number">Session 2</span><span data-field="trial_number">Trial 1</span></div>
+<div style="display: flex; align-items: baseline; gap: 16px"><span data-field="page" style="font-size: 26px; font-weight: 600">Exercise set <span data-field="cue_label">{{cue}}</span></span><span data-field="set_number" style="font-size: 20px">Set {{set}}</span><span data-field="repetition_number" style="font-size: 20px">{{rep}} / 10</span></div>
+<span data-field="session_time_s" style="font-size: 26px; font-variant-numeric: tabular-nums">{{time}}</span>
+<div style="flex: 1"></div>
+<span data-field="is_stand_in" style="font-size: 13px; font-weight: 600; padding: 4px 8px; background: #d5dade; border-radius: 4px">SIMULATED RESULTS</span>
+<span data-field="latency_ms" style="color: #55606b">Delay 84 ms</span>
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" disabled style="height: 44px; padding: 0 16px; font-size: 15px; background: #eef1f4; color: #55606b; border: 1px dashed #8a949e; border-radius: 6px">Check electrodes</button>
+<button type="button" style="height: 44px; padding: 0 18px; font-size: 15px; background: #ffffff; color: #1b1f24; border: 1px solid #6b7680; border-radius: 6px">End block</button>
+<button type="button" style="height: 56px; padding: 0 28px; font-size: 18px; font-weight: 600; background: #1b1f24; color: #ffffff; border: 0; border-radius: 6px">Stop session</button>
+</div>
+</div>
+
+<div style="height: 396px; flex: none; display: flex; gap: 16px">
+<div style="width: 610px; flex: none; box-sizing: border-box; padding: 20px 24px; background: #ffffff; border-radius: 10px; position: relative">
+<div style="font-size: 16px; color: #55606b">Action</div>
+<div data-field="action_label" style="font-size: 50px; line-height: 60px; font-weight: 600">{{action}}</div>
+<svg viewBox="0 0 540 400" role="img" aria-label="Arm seen from the side with biceps and triceps activity" style="position: absolute; right: 12px; bottom: 12px; width: 486px; height: 360px">
+<g fill="{{level}}" stroke="{{level}}" stroke-width="16" stroke-linejoin="round"><path d="{{arm.skin}}"></path></g>
+<g fill="#eceff2" stroke="#eceff2" stroke-width="8" stroke-linejoin="round"><path d="{{arm.skin}}"></path></g>
+<g stroke="#ffffff" stroke-width="2" stroke-linejoin="round">
+<path d="{{arm.brachialis}}" fill="#cfd5da"></path>
+<path id="triceps" d="{{arm.triceps}}" fill="{{triFill}}"></path>
+<path d="{{arm.split}}" fill="none"></path>
+<path id="biceps" d="{{arm.biceps}}" fill="{{biFill}}"></path>
+<path d="{{arm.flexors}}" fill="#cfd5da"></path>
+<path d="{{arm.extensors}}" fill="#cfd5da"></path>
+<path d="{{arm.brachiorad}}" fill="#c1c8ce"></path>
+<path d="{{arm.hand}}" fill="#dde1e5"></path>
+<path d="{{arm.deltoid}}" fill="#cfd5da"></path>
+</g>
+<path d="{{arm.leaders}}" fill="none" stroke="#6b7680"></path>
+<g fill="#1b1f24" font-size="18"><text x="424" y="42">Biceps</text><text x="424" y="70" font-size="26" font-weight="600" data-field="biceps_activity">{{bi}} ×</text>
+<text x="132" y="142" text-anchor="end">Triceps</text><text x="132" y="170" text-anchor="end" font-size="26" font-weight="600" data-field="triceps_activity">{{tri}} ×</text></g>
+</svg>
+<div style="position: absolute; left: 24px; bottom: 20px; width: 210px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 16px; color: #55606b">Muscle activity</div>
+<div data-field="more_active_muscle" style="font-size: 20px; font-weight: 600">{{more}}</div>
+<div style="height: 10px; background: linear-gradient(90deg, #cfe1f6, #338ced, #0b3f86)"></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: #55606b"><span>Rest</span><span>Strongest so far</span></div>
+<div style="font-size: 13px; line-height: 17px; color: #55606b">Recognised action, not a measured angle</div>
+</div>
+</div>
+
+<div style="flex: 1; min-width: 0; box-sizing: border-box; padding: 20px 24px; background: #ffffff; border-radius: 10px; display: flex; gap: 28px; position: relative">
+<div style="width: 262px; flex: none; display: flex; flex-direction: column">
+<div style="font-size: 16px; color: #55606b">Fatigue</div>
+<div style="display: flex; align-items: baseline; gap: 10px"><span data-field="fatigue_score" style="font-size: 124px; line-height: 140px; font-weight: 600; letter-spacing: -3px; font-variant-numeric: tabular-nums">{{score}}</span><span style="font-size: 26px; color: #55606b">/ 10</span></div>
+<div data-field="fatigue_level" style="align-self: flex-start; padding: 6px 18px; font-size: 26px; line-height: 34px; font-weight: 600; border-radius: 6px; background: {{badgeBg}}; color: {{badgeInk}}">{{levelWord}}</div>
+<div style="flex: 1"></div>
+<div style="font-size: 17px; line-height: 28px">Repetitions to HIGH: <b data-field="repetitions_to_high">{{toHigh}}</b></div>
+<div data-field="fusion_weight_alpha" style="font-size: 14px; line-height: 22px; color: #55606b">Brain {{brainPct}} %, muscle {{musclePct}} %</div>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="height: 44px; flex: none"><sc-if value="{{isHigh}}" hint-placeholder-val="{{ true }}"><div style="height: 44px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; font-size: 19px; font-weight: 600; background: #fbe4e2; color: #8f1d16; border-radius: 6px">High fatigue: plan a rest</div></sc-if></div>
+<svg data-field="fatigue_trend" viewBox="0 0 530 220" role="img" aria-label="Fatigue score over time with limits at 3.3, 6.6 and 7.5" style="width: 100%; flex: 1; min-height: 0">
+<g stroke="#d5dade"><path d="M28 196H490M28 10H490"></path></g>
+<g stroke-width="1.5"><path d="M28 134.600H490" stroke="#fbb315"></path><path d="M28 73.200H490" stroke="#dc3c3d"></path><path d="M28 56.500H490" stroke="#b3261e" stroke-dasharray="6 4"></path></g>
+<path d="{{trend}}" fill="none" stroke="#1b1f24" stroke-width="3" stroke-linejoin="round"></path>
+<circle cx="{{nowX}}" cy="{{nowY}}" r="6" fill="{{level}}" stroke="#1b1f24" stroke-width="2"></circle>
+<g font-size="13" fill="#55606b"><text x="20" y="200" text-anchor="end">0</text><text x="20" y="15" text-anchor="end">10</text><text x="497" y="139">3.3</text><text x="497" y="79">6.6</text><text x="497" y="60">7.5</text>
+<sc-for list="{{ticks}}" as="k" hint-placeholder-count="6"><text x="{{k.x}}" y="215" text-anchor="middle">{{k.t}}</text></sc-for></g>
+</svg>
+<div style="flex: none; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 16px; color: #55606b">Borg rating</div>
+<div data-field="borg_ratings" style="display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 3px">
+<sc-for list="{{borg}}" as="b" hint-placeholder-count="20"><div style="height: 30px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; background: {{b.bg}}; border-radius: 3px">{{b.v}}</div></sc-for>
+</div>
+</div>
+</div>
+<sc-if value="{{popup}}" hint-placeholder-val="{{ false }}">
+<div role="alertdialog" aria-label="Overexertion" style="position: absolute; right: 16px; top: 16px; width: 540px; height: 364px; box-sizing: border-box; padding: 32px; background: #b3261e; color: #ffffff; border-radius: 8px; display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 44px; line-height: 52px; font-weight: 600">Overexertion</div>
+<div style="font-size: 24px; line-height: 34px">Fatigue score 7.5 / 10. Stop the set and rest.</div>
+<div style="flex: 1"></div>
+<div style="display: flex; gap: 12px"><button type="button" onClick="{{ack}}" style="height: 56px; padding: 0 28px; font-size: 18px; font-weight: 600; background: #ffffff; color: #1b1f24; border: 0; border-radius: 6px">Acknowledge</button><button type="button" style="height: 56px; padding: 0 28px; font-size: 18px; background: #b3261e; color: #ffffff; border: 2px solid #ffffff; border-radius: 6px">End block</button></div>
+</div>
+</sc-if>
+</div>
+</div>
+
+<div style="height: 290px; flex: none; display: flex; gap: 16px">
+<div style="flex: 1; min-width: 0; box-sizing: border-box; padding: 12px 24px; background: #ffffff; border-radius: 10px; display: flex; flex-direction: column">
+<sc-for list="{{traces}}" as="t" hint-placeholder-count="3">
+<div style="flex: 1; display: flex; align-items: center; gap: 20px; border-top: {{t.rule}}">
+<select aria-label="{{t.aria}}" data-field="{{t.sigField}}" value="{{t.sig}}" onChange="{{t.pick}}" style="width: 124px; height: 40px; flex: none; padding: 0 8px; font-size: 17px; font-weight: 600; color: #1b1f24; background: #ffffff; border: 1px solid #8a949e; border-radius: 6px"><sc-for list="{{signals}}" as="s" hint-placeholder-count="3"><option value="{{s}}">{{s}}</option></sc-for></select>
+<svg viewBox="0 0 640 76" preserveAspectRatio="none" role="img" aria-label="{{t.sig}}" style="flex: 1; min-width: 0; height: 76px"><path d="M0 38.500H640" stroke="#e3e7ea"></path><path d="{{t.d}}" fill="none" stroke="{{t.color}}" stroke-width="1" vector-effect="non-scaling-stroke"></path></svg>
+<div style="flex: none; display: flex; align-items: center; gap: 6px"><button type="button" aria-label="Decrease scale" onClick="{{t.minus}}" style="width: 36px; height: 36px; font-size: 20px; background: #ffffff; color: #1b1f24; border: 1px solid #8a949e; border-radius: 6px">−</button><span data-field="{{t.scaleField}}" style="width: 78px; text-align: center; font-size: 15px">±{{t.scale}} µV</span><button type="button" aria-label="Increase scale" onClick="{{t.plus}}" style="width: 36px; height: 36px; font-size: 20px; background: #ffffff; color: #1b1f24; border: 1px solid #8a949e; border-radius: 6px">+</button></div>
+</div>
+</sc-for>
+</div>
+<div style="width: 500px; flex: none; box-sizing: border-box; padding: 16px 24px; background: #ffffff; border-radius: 10px; display: flex; gap: 20px">
+<svg data-field="brain_map" viewBox="0 0 260 258" role="img" aria-label="Head from above, strongest activity around C3" style="width: 260px; height: 258px; flex: none">
+<path d="M114 24L130 5L146 24" fill="#ffffff" stroke="#8a949e" stroke-width="2"></path>
+<circle cx="130" cy="138" r="116" fill="#ffffff" stroke="#8a949e" stroke-width="2"></circle>
+<defs><clipPath id="hull"><path d="M52 66H208L242 138L208 210H52L18 138Z"></path></clipPath></defs>
+<g clip-path="url(#hull)" shape-rendering="crispEdges"><sc-for list="{{heat}}" as="h" hint-placeholder-count="10"><path d="{{h.d}}" fill="{{h.c}}"></path></sc-for></g>
+<sc-for list="{{sites}}" as="s" hint-placeholder-count="15"><circle id="{{s.id}}" cx="{{s.x}}" cy="{{s.y}}" r="14" fill="#ffffff" stroke="#7a1f52"></circle><text x="{{s.x}}" y="{{s.ty}}" text-anchor="middle" font-size="11" font-weight="600" fill="#1b1f24">{{s.n}}</text></sc-for>
+</svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 16px; color: #55606b">Brain activity</div>
+<div data-field="brain_map_movement_count" style="font-size: 17px; line-height: 24px; font-weight: 600">{{brainText}}</div>
+<div style="flex: 1"></div>
+<div style="font-size: 13px; line-height: 17px; color: #55606b">8–30 Hz power drop vs rest</div>
+<div style="height: 10px; background: linear-gradient(90deg, #f8e3ee, #d067a2, #7a1f52)"></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: #55606b"><span>0 %</span><span>60 %</span></div>
+</div>
+</div>
+</div>
+
+<div data-field="alerts" style="flex: 1; display: flex; align-items: center; gap: 28px; font-size: 15px; white-space: nowrap">
+<span style="color: #55606b">Alerts</span><sc-for list="{{alerts}}" as="a" hint-placeholder-count="2"><span style="font-weight: {{a.w}}">{{a.t}}</span></sc-for>
+<span style="flex: 1"></span><span style="color: #55606b">Decision support, not diagnosis</span>
+</div>
+</section>
+</script>
+
+<script>
+/* Small helper that fills the template. No outside libraries. */
+class DCLogic {
+  constructor(p) { this.props = p; }
+  setState(o) { this.state = Object.assign({}, this.state, o); if (!this.q) { this.q = 1; Promise.resolve().then(() => { this.q = 0; draw(); }); } }
+}
+
+/* SAMPLE DATA AND DRAWING CODE */
+const ST = {
+  live_low: { time: '05:33', s: 333, set: 1, rep: 3, act: 'FLEXION', score: 0.5, to: '25', br: 23, mv: 4, borg: [], al: [] },
+  live_moderate: { time: '07:10', s: 430, set: 4, rep: 6, act: 'EXTENSION', score: 5.4, to: '11', br: 53, mv: 11, borg: [2, 4, 5], al: [] },
+  live_high: { time: '08:09', s: 489, set: 6, rep: 6, act: 'FLEXION', score: 6.6, to: '—', br: 60, mv: 10, borg: [2, 4, 5, 6, 6], al: ['08:08 High fatigue: plan a rest', '07:40 Poor signal: C4'] },
+  live_popup_score: { time: '09:14', s: 554, set: 8, rep: 8, act: 'EXTENSION', score: 7.5, to: '—', br: 65, mv: 15, borg: [2, 4, 5, 6, 6, 7, 7], al: ['09:14 Overexertion: fatigue score 7.5', '08:08 High fatigue: plan a rest', '07:40 Poor signal: C4'] }
+};
+const SETS = [[0, 2.2], [2, 3.8], [3.6, 5], [4.7, 5.9], [5.6, 6.5], [6.2, 7], [6.6, 7.4], [7, 7.6]];
+const NAMES = ['FC3', 'FC1', 'FC2', 'FC4', 'C5', 'C3', 'C1', 'Cz', 'C2', 'C4', 'C6', 'CP3', 'CP1', 'CPz', 'CP2', 'CP4'];
+const COL = { 5: 0, 3: 1, 1: 2, z: 3, 2: 4, 4: 5, 6: 6 };
+const POS = NAMES.map((n) => { const k = n.slice(-1), r = n.slice(0, -1); return { n, id: 'site_' + n, x: 130 + (COL[k] - 3) * 32, y: r === 'FC' ? 84 : r === 'C' ? 138 : 192 }; });
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
+const ramp = (hs, t) => { t = Math.min(1, Math.max(0, t)) * 2; const i = t < 1 ? 0 : 1, a = rgb(hs[i]), b = rgb(hs[i + 1]); return 'rgb(' + a.map((v, j) => Math.round(v + (b[j] - v) * (t - i))).join(',') + ')'; };
+const BLUE = ['#cfe1f6', '#338ced', '#0b3f86'], PINK = ['#f8e3ee', '#d067a2', '#7a1f52'];
+const HEAT = (() => { const g = {}; for (let x = 16; x < 244; x += 4) for (let y = 64; y < 212; y += 4) { const d = Math.hypot(x + 2 - 66, (y + 2 - 138) * 1.05); const v = 0.1 + 0.85 * Math.exp(-((d / 74) ** 2)); const q = Math.round(v * 20); g[q] = (g[q] || '') + 'M' + x + ' ' + y + 'h4.300v4.300h-4.300z'; } return Object.keys(g).map((q) => ({ d: g[q], c: ramp(PINK, q / 20) })); })();
+const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+function wave(sig, scale) {
+  const r = rnd(7 + sig.length * 31 + sig.charCodeAt(sig.length - 1) * 13), mus = sig === 'Biceps' || sig === 'Triceps'; let d = '', on = false;
+  for (let x = 0; x <= 640; x += mus ? 1 : 2) {
+    if (x > 436 && x < 452) { on = false; continue; }
+    let v; const t = x / 64;
+    if (mus) { const cs = sig === 'Biceps' ? [0.9, 2.9, 4.9, 6.75, 8.4] : [1.9, 3.9, 5.9, 7.500, 9.4]; let e = 3; for (const c of cs) e += (sig === 'Biceps' ? 95 : 42) * Math.exp(-(((t - c) / 0.42) ** 4)); v = e * (0.3 + 0.7 * r()) * (x % 2 ? -1 : 1); }
+    else { const p = sig.charCodeAt(0) + sig.charCodeAt(sig.length - 1); v = 3 * Math.sin(x / 2.900 + p) + 3.500 * Math.sin(x / 5.300 + p * 2) + 3 * Math.sin(x / 11 + p) + 4 * (r() - 0.5); }
+    d += (on ? 'L' : 'M') + x + ' ' + (38 - Math.max(-37, Math.min(37, v / scale * 36))).toFixed(1); on = true;
+  }
+  return d;
+}
+function armPaths(A) {
+  const R = Math.PI / 180, ti = -4 * R, s = Math.sin(A * R), c = Math.cos(A * R);
+  const tf = ([u, v]) => [278 + u * Math.cos(ti) - v * Math.sin(ti), 52 + u * Math.sin(ti) + v * Math.cos(ti)];
+  const f = (a, b) => [a * s + b * c, 160 + a * c - b * s], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const cr = (p) => { const n = p.length; let d = 'M' + p[0].map((z) => z.toFixed(1)).join(' '); for (let i = 0; i < n; i++) { const a = p[(i + n - 1) % n], b = p[i], k = p[(i + 1) % n], e = p[(i + 2) % n]; d += 'C' + [b[0] + (k[0] - a[0]) / 6, b[1] + (k[1] - a[1]) / 6, k[0] - (e[0] - b[0]) / 6, k[1] - (e[1] - b[1]) / 6, k[0], k[1]].map((z) => z.toFixed(1)).join(' '); } return d + 'Z'; };
+  const q = (a, b, k, t) => [0, 1].map((i) => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * b[i] + t * t * k[i]);
+  const mus = (a, b, k, w, t0, t1, sk, e) => { const l = [], r = []; for (let j = 0; j <= 14; j++) { const t = j / 14, p = q(a, b, k, t), n = q(a, b, k, Math.min(1, t + 0.01)), m = q(a, b, k, Math.max(0, t - 0.01)); const x = n[0] - m[0], y = n[1] - m[1], h = Math.hypot(x, y), u = (t - t0) / (t1 - t0); const W = Math.max(u > 0 && u < 1 ? Math.sin(Math.PI * u ** sk) ** 0.8 * w : 0, e); l.push([p[0] - y / h * W, p[1] + x / h * W]); r.unshift([p[0] + y / h * W, p[1] - x / h * W]); } return cr([...l, ...r].map(tf)); };
+  const bO = [8, -6], bI = f(25, 6), tO = [-9, 2], tI = f(-9, -14);
+  const biceps = mus(bO, [36, 86], bI, 15.5 * Math.sqrt(188 / len(bO, bI)), 0.04, 0.86, 1, 2.2), triceps = mus(tO, [-34, 72], tI, 15 * Math.sqrt(168 / len(tO, tI)), 0, 0.88, 0.85, 3.5);
+  const brachiorad = mus([5, 114], f(26, 20), f(128, 8), 10, 0, 0.8, 0.8, 2);
+  const deltoid = cr([[-31, 2], [-24, -22], [0, -33], [25, -22], [34, 4], [28, 32], [14, 58], [3, 78], [-9, 58], [-25, 32]].map(tf));
+  const core = cr([[-14, 0], [14, 0], [13, 80], [16, 150], [0, 170], [-17, 152], [-13, 80]].map(tf));
+  const fore = cr([f(-8, 0), f(2, 13), f(35, 18), f(80, 12), f(130, 8), f(130, -8), f(80, -13), f(35, -17), f(0, -13)].map(tf));
+  const hand = cr([f(126, 8), f(138, 14), f(156, 16), f(170, 8), f(173, -6), f(165, -17), f(148, -18), f(134, -10), f(126, -7)].map(tf));
+  const bp = tf(q(bO, [36, 86], bI, 0.42)), tp = tf(q(tO, [-34, 72], tI, 0.5));
+  return { biceps, triceps, brachiorad, deltoid, hand, skin: core + deltoid + biceps + triceps + fore + hand + brachiorad, brachialis: mus([5, 78], [16, 126], f(15, 4), 11, 0, 1, 1, 2), extensors: mus(f(-3, 3), f(48, 5), f(130, 1), 9, 0, 0.85, 0.8, 2), flexors: mus(f(2, -10), f(46, -20), f(130, -7), 8, 0, 0.85, 0.8, 2), split: 'M' + [0, 0.25, 0.5, 0.75, 1].map((t) => tf(q([-16, 34], [-27, 76], [-13, 122], t)).join(' ')).join('L'), leaders: 'M' + bp.join(' ') + 'L404 48H418M' + tp.join(' ') + 'L154 146H138' };
+}
+const STEPS = [10, 20, 50, 100, 150, 200, 300, 500];
+class Component extends DCLogic {
+  state = { sig: ['Biceps', 'Triceps', 'EEG C3'], scale: [150, 150, 20], acked: false };
+  renderVals() {
+    const key = this.props.state ?? 'live_high', v = ST[key] || ST.live_high, flex = v.act === 'FLEXION';
+    const lv = v.score >= 6.6 ? 2 : v.score >= 3.3 ? 1 : 0, bi = flex ? 4.5 : 1.3, tri = flex ? 1.4 : 3.8;
+    const X = (t) => 28 + (t - 300) / 300 * 462, Y = (s) => 196 - s * 18.6;
+    let trend = ''; SETS.forEach(([a, b], i) => { const t0 = 328 + i * 30; if (t0 > v.s) return; const e = Math.min(20, v.s - t0); trend += (trend ? 'L' : 'M') + X(t0).toFixed(1) + ' ' + Y(a).toFixed(1) + 'L' + X(t0 + e).toFixed(1) + ' ' + Y(a + (b - a) * e / 20).toFixed(1); });
+    const put = (k, i, x) => { const a = this.state[k].slice(); a[i] = x; this.setState({ [k]: a }); };
+    const step = (i, d) => () => { const n = STEPS.indexOf(this.state.scale[i]) + d; if (n >= 0 && n < STEPS.length) put('scale', i, STEPS[n]); };
+    return {
+      cue: flex ? '↑' : '↓', set: v.set, rep: v.rep, time: v.time, action: v.act, score: v.score.toFixed(1), toHigh: v.to, brainPct: v.br, musclePct: 100 - v.br,
+      level: ['#0aac23', '#fbb315', '#dc3c3d'][lv], levelWord: ['LOW', 'MODERATE', 'HIGH'][lv], badgeBg: ['#0aac23', '#fbb315', '#b3261e'][lv], badgeInk: lv === 2 ? '#ffffff' : '#111417', isHigh: lv === 2,
+      bi: bi.toFixed(1), tri: tri.toFixed(1), biFill: ramp(BLUE, (bi - 1) / 3.5), triFill: ramp(BLUE, (tri - 1) / 3.5), more: flex ? 'Biceps more active' : 'Triceps more active', arm: armPaths(flex ? 100 : 40),
+      trend, nowX: X(v.s), nowY: Y(v.score), ticks: [5, 6, 7, 8, 9, 10].map((m) => ({ x: X(m * 60), t: (m < 10 ? '0' : '') + m + ':00' })),
+      borg: Array.from({ length: 20 }, (_, i) => ({ v: v.borg[i] ?? '', bg: i < v.borg.length ? '#d5dade' : '#f3f5f7' })),
+      popup: key === 'live_popup_score' && !this.state.acked, ack: () => this.setState({ acked: true }),
+      signals: ['Biceps', 'Triceps', ...NAMES.map((n) => 'EEG ' + n)],
+      traces: [0, 1, 2].map((i) => { const sig = this.state.sig[i], scale = this.state.scale[i], eeg = sig.startsWith('EEG'); return { sig, scale, aria: 'Signal ' + (i + 1), sigField: 'trace_' + (i + 1) + '_signal', scaleField: 'trace_' + (i + 1) + '_scale_uv', rule: i ? '1px solid #e3e7ea' : '0', color: eeg ? '#b8448a' : '#1f6fc9', d: wave(sig, scale), pick: (e) => { const n = e.target.value; put('sig', i, n); put2(this, i, n); }, minus: step(i, -1), plus: step(i, 1) }; }),
+      heat: HEAT, sites: POS.map((p) => ({ ...p, ty: p.y + 4 })), brainText: v.mv < 10 ? 'Building, ' + v.mv + ' / 10' : 'Average of this set, ' + v.mv + ' movements',
+      alerts: v.al.map((t, i) => ({ t, w: i ? 400 : 600 }))
+    };
+  }
+}
+function put2(self, i, n) { const a = self.state.scale.slice(); a[i] = n.startsWith('EEG') ? 20 : 150; self.setState({ scale: a }); }
+
+const TPL = document.getElementById('tpl').textContent, EV = { onClick: 'click', onChange: 'change' };
+const get = (p, v) => p.trim().split('.').reduce((o, k) => (o == null ? o : o[k]), v);
+const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+let handlers, app, current;
+function fill(t, v) {
+  let out = '', m;
+  while ((m = /<sc-(for|if)\b([^>]*)>/.exec(t))) {
+    out += text(t.slice(0, m.index), v);
+    const re = new RegExp('<(/?)sc-' + m[1] + '\\b[^>]*>', 'g'); re.lastIndex = m.index;
+    let depth = 0, e; do { e = re.exec(t); depth += e[1] ? -1 : 1; } while (depth);
+    const body = t.slice(m.index + m[0].length, e.index), arg = get(/(?:list|value)="\{\{(.*?)\}\}"/.exec(m[2])[1], v);
+    if (m[1] === 'if') out += arg ? fill(body, v) : '';
+    else { const as = /as="(\w+)"/.exec(m[2])[1]; out += arg.map((x) => fill(body, { ...v, [as]: x })).join(''); }
+    t = t.slice(re.lastIndex);
+  }
+  return out + text(t, v);
+}
+function text(t, v) {
+  return t.replace(/(onClick|onChange)="\{\{(.*?)\}\}"/g, (_, n, p) => 'data-' + EV[n] + '="' + (handlers.push(get(p, v)) - 1) + '"').replace(/\{\{(.*?)\}\}/g, (_, p) => esc(get(p, v)));
+}
+function draw() {
+  const box = document.getElementById('screen'), all = () => [...box.querySelectorAll('button,select')], at = all().indexOf(document.activeElement);
+  handlers = []; box.innerHTML = fill(TPL, app.renderVals());
+  box.querySelectorAll('select').forEach((s) => { s.value = s.getAttribute('value'); });
+  for (const n of ['click', 'change']) box.querySelectorAll('[data-' + n + ']').forEach((el) => { const h = handlers[el.getAttribute('data-' + n)]; el.removeAttribute('data-' + n); el.addEventListener(n, h); });
+  if (at >= 0 && all()[at]) all()[at].focus();
+}
+function show(id) {
+  current = id; app = new Component({ state: id }); draw();
+  document.querySelectorAll('#tools button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === id));
+}
+Object.keys(ST).forEach((id) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = id; b.onclick = () => show(id); document.getElementById('tools').append(b); });
+show('live_high');
+</script>
+</body>
+</html>
