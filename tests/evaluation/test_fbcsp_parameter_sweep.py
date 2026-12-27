@@ -4,7 +4,9 @@ import numpy as np
 
 from source_code.eeg.fbcsp.csp_spatial_filters import compute_window_covariances
 from source_code.eeg.fbcsp.log_variance_features import compute_log_variance_features
-from source_code.evaluation.fbcsp_parameter_sweep import NINE, compact_windows, equal_bands, paired_difference, verdict
+from source_code.evaluation.fbcsp_parameter_sweep import (
+    NINE, compact_windows, curve_lag_ms, equal_bands, paired_difference, verdict,
+)
 
 
 def test_compact_windows_give_the_same_csp_input_and_features():
@@ -30,3 +32,8 @@ def test_verdict_needs_an_interval_that_excludes_zero():
     assert verdict(*paired_difference(current + 5 + np.linspace(-1, 1, 9), current)) == "BETTER"
     assert verdict(*paired_difference(current - 5 + np.linspace(-1, 1, 9), current)) == "WORSE"
     assert verdict(*paired_difference(current + np.linspace(-5, 5, 9), current)) == "no clear change"
+
+
+def test_curve_lag_finds_a_known_delay():
+    curve = np.random.default_rng(0).normal(size=500).cumsum()
+    assert curve_lag_ms(curve[20:], curve[5:-15], step_ms=10) == 150

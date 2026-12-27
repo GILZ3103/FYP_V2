@@ -3,10 +3,10 @@
 Approved by the Sponsor on 2026-12-26. Built 2026-12-27; results: [04_eeg_features](../source_code/evaluation/results/04_eeg_features/). No M4 code existed when this was written. The method is in [MASTERPLAN.md](../MASTERPLAN.md) 7.3, 7.4 and 8; this file holds the requirements, the design choices and the checks already made.
 
 ## Rules
-- 9 bands, 2 CSP filters per end and 8 features are **provisional**. Do not call them "supported". M4 stays open until EEG-Q01 is answered.
+- **M4 closed 2026-12-28.** EEG-Q01 answer, accepted by the Sponsor: "The settings follow the published FBCSP method, and we tested each one. They are reasonable, but not proven to be the best." Tests: [parameters](../source_code/evaluation/results/04_eeg_features/parameters/summary.md). Do not call the settings "proven".
 - **FBCSP stays as the EEG method (Sponsor, 2026-12-27).** Slow EEG (0.3-3 Hz) and band power were tried once on Biomed_SPC outside the project code; flexion vs extension 61 % for slow EEG in 0-1.5 s (chance 50 %), but the motion sensor alone gave 79 %, so head movement may explain part of it. The method is not changed.
 - Do not edit `Documentation/References/`; the EEG-Q01 chat writes there.
-- Filter bank order 4 first; order 2 is compared on the same data: accuracy, selected features, delay ([A50](ASSUMPTIONS.md#a50)).
+- Filter bank order 2 (Sponsor, 2026-12-28). It was built with order 4 and compared on the same data: accuracy, selected features, delay ([A50](ASSUMPTIONS.md#a50), [before and after](../source_code/evaluation/results/04_eeg_features/parameters/9_filter_order_before_after.png)).
 - 500 ms limits the system delay only: filters, vote, computing, wireless, screen. The full reaction time, window filling included, is always reported beside it.
 
 ## Requirements

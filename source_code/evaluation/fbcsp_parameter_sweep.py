@@ -24,12 +24,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.signal import sosfilt, sosfreqz
+from scipy.signal import hilbert, sosfilt, sosfiltfilt, sosfreqz
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
 from source_code.common.bandpass_filter import design_bandpass_sos
 from source_code.common.config_loader import load_session_config
-from source_code.common.notch_filter import design_notch_sos
 from source_code.common.sliding_windows import window_sample_count
 from source_code.datasets.biomed_spc_loader import CUE_DURATION_S, load_biomed_spc_run
 from source_code.eeg.fbcsp.fbcsp_model import fit_fbcsp_model, transform_fbcsp
@@ -69,7 +68,8 @@ def equal_bands(count, low_freq_hz=4.0, high_freq_hz=40.0):
 
 
 NINE = equal_bands(9)
-BASE = Setting(CURRENT, CURRENT, NINE)
+BASE = Setting(CURRENT, CURRENT, NINE)      # the setting this comparison started from: filter order 4
+ADOPTED_FILTER_ORDER = 2                    # chosen from this comparison (Sponsor, 2026-12-28); the config holds it
 PANELS = {   # panel -> (title, settings in display order; None = the current setting)
     "width": ("Number of bands over 4-40 Hz (band width)", [
         *(Setting("width", f"{count}\n({36 / count:.3g} Hz)", equal_bands(count)) for count in (1, 3, 6, 7)), None,
@@ -236,12 +236,12 @@ def write_results(results, delays_ms, limit_ms):
              "calibration block), tested on the other 5, 4 rotations. Accuracy per window, 50 % = guessing.", "",
              "Change = difference from the current setting in points, with its 95 % interval over the 9 people. BETTER / "
              "WORSE only when the interval excludes 0; not corrected for the number of settings compared, so one or two "
-             "false alarms are expected. \"Before movement\" is the 2 s fixation, not true rest. Delay = slowest band, "
+             "false alarms are expected. The comparison started from filter order 4; order 2 was adopted afterwards. \"Before movement\" is the 2 s fixation, not true rest. Delay = slowest band, "
              f"energy-weighted, limit {limit_ms} ms; reaction = delay + half a window.", ""]
     for panel, (title, _) in PANELS.items():
         rows, reference = [], REFERENCE_ROWS[panel]
         for label, row in panel_rows(panel):
-            cells = [label.replace("\n", " ") + (" **(now)**" if row == 0 else " **(compared with)**" if row == reference else "")]
+            cells = [label.replace("\n", " ") + (" **(start)**" if row == 0 else " **(compared with)**" if row == reference else "")]
             for job in range(len(JOBS)):
                 accuracy = 100 * results[row, job, :, 0]
                 mean, half = paired_difference(accuracy, 100 * results[reference, job, :, 0])
@@ -278,7 +278,7 @@ def plot_accuracy(results):
                   linewidth=1.5, label="Before movement vs moving,\non the training trials (memorising)")
         axis.axhline(50, color=INK, linestyle="--", linewidth=1, label="guessing")
         axis.axvspan(*(np.array([-0.4, 0.4]) + [row for _, row in rows].index(reference)), color="#fff1b8", zorder=0,
-                     label="setting compared with (now;\nfollow-up panel: 9 bands, order 2)")
+                     label="setting compared with (start;\nfollow-up panel: 9 bands, order 2)")
         axis.set_xticks(x, [label for label, _ in rows])
         axis.set_title(title)
         axis.set_ylim(45, 95)
@@ -288,7 +288,7 @@ def plot_accuracy(results):
     axes[-1, -1].legend(*axes[0, 0].get_legend_handles_labels(), fontsize=11, frameon=False, loc="center")
     fig.suptitle("One FBCSP setting changed at a time: 9 real people, trained on 42 movement trials, tested on other runs")
     fig.text(0.01, -0.01, "Bars: 95 % interval of the difference from the highlighted setting. Only one setting changes per panel; "
-             "all others stay at the value now (follow-up panel: order 2).", fontsize=9, color=INK2, va="top")
+             "all others stay at the starting value, order 4 (follow-up panel: order 2).", fontsize=9, color=INK2, va="top")
     save_figure(fig, FOLDER / "7_accuracy_per_setting.png", "")
 
 
@@ -305,7 +305,7 @@ def plot_delay(delays_ms, limit_ms):
         for x, value in enumerate(system):
             axis.text(x, 20, f"{value:.0f}", ha="center", va="bottom", color="white", fontsize=10, fontweight="bold")
         axis.axhline(limit_ms, color=INK, linestyle="--", linewidth=1)
-        axis.set_xticks(range(len(rows)), [label + ("\nnow" if row == 0 else "") for label, row in rows], fontsize=9)
+        axis.set_xticks(range(len(rows)), [label + ("\nstart" if row == 0 else "") for label, row in rows], fontsize=9)
         axis.set_title(PANELS[panel][0].replace(" (steepness of the band edges)", ""), fontsize=10)
         axis.grid(False)
     axes[0].set_ylabel("Time (ms), slowest band")
@@ -316,7 +316,49 @@ def plot_delay(delays_ms, limit_ms):
     save_figure(fig, FOLDER / "8_delay_per_setting.png", "")
 
 
-def plot_order_change(results, session_config):
+def curve_lag_ms(reference, delayed, step_ms, longest_ms=600):
+    """How much later `delayed` follows `reference`: the shift with the highest correlation, in ms."""
+    shifts = range(round(longest_ms / step_ms) + 1)
+    match = [np.corrcoef(reference[:len(reference) - shift], delayed[shift:])[0, 1] for shift in shifts]
+    return step_ms * int(np.argmax(match))
+
+
+def mu_latency_person(subject):
+    """(subject, (order 4, order 2)): ms until the live filters show the mu band (8-12 Hz) of the ERD site, real EEG.
+
+    Strength of the mu band, averaged over all cues from 2 s before to 3 s after the cue. Reference = the same
+    recording filtered forward and backward (OFFLINE ONLY), which has no delay.
+    """
+    session_config = load_session_config()
+    rate_hz, site = session_config["eeg_sampling_rate_hz"], session_config["eeg_channel_names"].index(session_config["erd_channel_name"])
+    before, after, step = round(2 * rate_hz), round(CUE_DURATION_S * rate_hz), 5
+    epochs = []
+    for eeg_uv, raw_rate_hz, live_uv, trials in load_runs(subject, session_config):
+        # → filter_eeg_recording: source_code/eeg/prefilter/eeg_prefilter.py
+        no_delay_uv = filter_eeg_recording(eeg_uv, raw_rate_hz, session_config, "zero_phase")[1][site]
+        sos_4, sos_2 = (design_bandpass_sos(NINE[1], order, rate_hz) for order in (4, 2))
+        strength = np.abs(hilbert([sosfiltfilt(sos_2, no_delay_uv), sosfilt(sos_4, live_uv[site]), sosfilt(sos_2, live_uv[site])])) ** 2
+        for start_s, _, label in trials:
+            cue = round(start_s * rate_hz)
+            if label != "fixation" and cue - before >= 1.5 * rate_hz and cue + after <= strength.shape[1]:   # filters settled
+                epochs.append(strength[:, cue - before:cue + after:step])
+    reference, *live = np.mean(epochs, axis=0)
+    print(subject, "mu latency done", flush=True)
+    return subject, tuple(curve_lag_ms(reference, curve, 1000 * step / rate_hz) for curve in live)
+
+
+def mu_latencies_ms():
+    """(people, 2) latency with order 4 and order 2; stored in mu_latency.csv, delete it after a code change."""
+    path = FOLDER / "mu_latency.csv"
+    if not path.exists():
+        people = run_people(mu_latency_person, list(BIOMED_SUBJECTS), WORKERS)
+        with open(path, "w", newline="", encoding="utf-8") as csv_file:
+            csv.writer(csv_file).writerows([["person", "order_4_ms", "order_2_ms"], *([name, *people[name]] for name in BIOMED_SUBJECTS)])
+    with open(path, newline="", encoding="utf-8") as csv_file:
+        return np.array([list(map(float, row[1:])) for row in list(csv.reader(csv_file))[1:]])
+
+
+def plot_order_change(results, session_config, latencies_ms):
     """Before (filter order 4) and after (order 2): accuracy per person, delay per band, speed and band edge."""
     looks = ((0, 4, ORANGE, "BEFORE: order 4"), (REFERENCE_ROWS["width_order2"], 2, BLUE, "AFTER: order 2"))
     rate_hz, limit_ms = session_config["eeg_sampling_rate_hz"], session_config["max_latency_ms"]
@@ -324,7 +366,6 @@ def plot_order_change(results, session_config):
     scores = [100 * results[row, 0, :, 0] for row, *_ in looks]
     mean, half = paired_difference(scores[1], scores[0])
     band = NINE[1]                                            # 8-12 Hz (mu) is the example band of the lower panels
-    time_s = np.arange(-round(0.2 * rate_hz), round(1.4 * rate_hz)) / rate_hz
     freqs_hz = np.linspace(2, 26, 1201)
     for side, ((_, order, colour, name), score) in enumerate(zip(looks, scores)):
         # A: every person, then the average.
@@ -340,52 +381,43 @@ def plot_order_change(results, session_config):
         delay.bar(np.arange(9) + 0.4 * side - 0.2, delays_ms, 0.38, color=colour, label=name)
         for left, value in enumerate(delays_ms):
             delay.text(left + 0.4 * side - 0.2, value + 6, f"{value:.0f}", ha="center", fontsize=9.5, fontweight="bold")
-        # C: a 10 Hz rhythm that starts at 0 s, through all live EEG filters.
-        soses = np.vstack([design_notch_sos(session_config["notch_freq_hz"], session_config["notch_quality_factor"], rate_hz),
-                           design_bandpass_sos(session_config["eeg_bandpass_freq_hz"], session_config["filter_order"], rate_hz),
-                           design_bandpass_sos(band, order, rate_hz)])
-        strength = np.abs(sosfilt(soses, (time_s >= 0) * np.exp(2j * np.pi * 10 * time_s)))
-        strength *= 100 / strength[-1]
-        half_ms = 1000 * time_s[np.argmax(strength >= 50)]
-        speed.plot(1000 * time_s, strength, color=colour, linewidth=3, label=name)
-        speed.plot([half_ms, half_ms], [0, 50], color=colour, linestyle=":", linewidth=2)
-        speed.plot(half_ms, 50, "o", color=colour, markersize=10)
-        speed.annotate(f"{name.split(':')[0]}\nhalf strength\nat {half_ms:.0f} ms", (half_ms, 50), color=colour,
-                       xytext=(half_ms + 260, 20) if order == 4 else (-190, 66), fontweight="bold", fontsize=12, va="center",
-                       arrowprops={"arrowstyle": "-", "color": colour})
+        # C: measured time until the mu band is seen, every person, then the average.
+        values = np.r_[latencies_ms[:, side], latencies_ms[:, side].mean()]
+        speed.bar(x, values, 0.38, color=colour, label=name)
+        for left, value in zip(x, values):
+            speed.text(left, value + 4, f"{value:.0f}", ha="center", fontsize=9.5, fontweight="bold")
         # D: how well the 8-12 Hz filter blocks its neighbour.
         gain_db = 20 * np.log10(np.abs(sosfreqz(design_bandpass_sos(band, order, rate_hz), freqs_hz, fs=rate_hz)[1]))
         at_neighbour = np.interp(14, freqs_hz, gain_db)
         edge.plot(freqs_hz, gain_db, color=colour, linewidth=3, label=name)
         edge.plot(14, at_neighbour, "o", color=colour, markersize=10)
         edge.annotate(f"{name.split(':')[0]}: {at_neighbour:.1f} dB\n{100 * 10 ** (at_neighbour / 20):.0f} % leaks in".replace("-", "\u2212"),
-                      (14, at_neighbour), xytext=(18.5, at_neighbour + (6 if order == 2 else -9)), color=colour, fontweight="bold",
+                      (14, at_neighbour), xytext=(19.2, at_neighbour + (6 if order == 2 else -13)), color=colour, fontweight="bold",
                       fontsize=12, va="center", arrowprops={"arrowstyle": "-", "color": colour})
     people.axhline(50, color=INK, linestyle="--", linewidth=1)
     people.text(8.95, 50.4, "guessing", ha="center", fontsize=10)
     people.set_xticks([*range(9), 9.6], [*BIOMED_SUBJECTS, "AVERAGE"])
     people.set(ylim=(45, 90), ylabel="Correct windows (%)", xlabel="Person")
-    people.set_title(f"A. BETTER: accuracy, baseline vs movement execution\n{mean:+.1f} points on average (\u00b1 {half:.1f})",
+    people.set_title(f"A. BETTER: accuracy, baseline vs movement execution\nReal EEG of 9 people: {mean:+.1f} points on average (\u00b1 {half:.1f})",
                      loc="left", fontweight="bold")
     delay.axhline(limit_ms, color="#c00000", linestyle="--", linewidth=2)
     delay.text(8.45, limit_ms + 8, f"limit {limit_ms} ms", color="#c00000", ha="right", fontweight="bold")
     delay.set_xticks(range(9), [f"{low:.0f}\u2013{high:.0f}" for low, high in NINE])
     delay.set(ylim=(0, 600), ylabel="System delay (ms)", xlabel="Frequency band (Hz)")
-    delay.set_title("B. BETTER: system delay of every band\nThe slowest band (4\u20138 Hz) is now under the limit", loc="left", fontweight="bold")
-    speed.axvline(0, color=INK, linewidth=1)
-    speed.text(-8, 104, "rhythm starts", ha="right", fontsize=10)
-    speed.set(ylim=(0, 125), xlim=(-200, 1200), ylabel="Rhythm strength shown by the filter (%)", xlabel="Time after the rhythm starts (ms)")
-    speed.set_title("C. BETTER: how fast a new 10 Hz rhythm is seen\nAll live EEG filters, 8\u201312 Hz band", loc="left", fontweight="bold")
+    delay.set_title("B. BETTER: system delay of every band\nCalculated from the filters: the slowest band (4\u20138 Hz) is now under the limit", loc="left", fontweight="bold")
+    speed.set_xticks([*range(9), 9.6], [*BIOMED_SUBJECTS, "AVERAGE"])
+    speed.set(ylim=(0, 370), ylabel="Latency of the mu band (ms)", xlabel="Person")
+    speed.set_title("C. BETTER: how fast the mu band (8\u201312 Hz) can be read at C3\nMeasured on real EEG of 9 people", loc="left", fontweight="bold")
     edge.axvspan(*band, color="#dcefdc", zorder=0)
     edge.axvspan(12, 16, color="#eeeeee", zorder=0)
     edge.text(10, 2.5, "wanted band\n8\u201312 Hz", ha="center", fontsize=10)
     edge.text(14, 2.5, "next band\n12\u201316 Hz", ha="center", fontsize=10)
     edge.set(ylim=(-60, 10), xlim=(2, 26), ylabel="Filter gain (dB, 0 = passes fully)", xlabel="Frequency (Hz)")
-    edge.set_title("D. WORSE: how well the neighbouring band is blocked\nThe price of a faster filter", loc="left", fontweight="bold")
+    edge.set_title("D. WORSE: how well the neighbouring band is blocked\nCalculated from the filters: the price of a faster filter", loc="left", fontweight="bold")
     for axis in (people, delay, speed, edge):
         axis.grid(False)
         axis.spines[["top", "right"]].set_visible(False)
-        axis.legend(loc="lower right" if axis is speed else "lower left" if axis is edge else "upper right", fontsize=11, framealpha=1)
+        axis.legend(loc="lower left" if axis is edge else "upper right", fontsize=11, framealpha=1)
     fig.suptitle("FBCSP filter order: before (4) and after (2)", fontsize=20, fontweight="bold")
     save_figure(fig, FOLDER / "9_filter_order_before_after.png", "")
 
@@ -395,8 +427,8 @@ def main():
     session_config = load_session_config()
     now = (tuple(tuple(map(float, band)) for band in session_config["fbcsp_bands_freq_hz"]), session_config["csp_filters_per_end"],
            session_config["selected_feature_count"], session_config["fbcsp_filter_order"], session_config["eeg_window_length_s"])
-    if now != tuple(BASE[2:]):
-        raise ValueError(f"the config {now} no longer matches the 'current' setting of this comparison")
+    if now != tuple(BASE._replace(filter_order=ADOPTED_FILTER_ORDER)[2:]):
+        raise ValueError(f"the config {now} no longer matches the setting adopted after this comparison")
     stored = read_stored()
     key = lambda row, job, subject: (SETTINGS[row].panel, SETTINGS[row].label.replace("\n", " "), job, subject)
     missing = [row for row in range(len(SETTINGS))
@@ -410,7 +442,7 @@ def main():
     write_results(results, delays_ms, session_config["max_latency_ms"])
     plot_accuracy(results)
     plot_delay(delays_ms, session_config["max_latency_ms"])
-    plot_order_change(results, session_config)
+    plot_order_change(results, session_config, mu_latencies_ms())
 
 
 if __name__ == "__main__":

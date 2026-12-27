@@ -19,26 +19,30 @@ import mne
 import numpy as np
 
 from source_code.common.config_loader import load_session_config
+from source_code.common.sliding_windows import window_sample_count
 from source_code.datasets.biomed_spc_loader import CUE_DURATION_S, load_biomed_spc_run
 from source_code.datasets.simulator.simulate_session import simulate_session
 from source_code.datasets.simulator.simulator_config import load_simulator_config
 from source_code.eeg.erd.erd_band_power import compute_erd_band_power, compute_erd_ratio
 from source_code.eeg.fbcsp.csp_spatial_filters import compute_window_covariances, fit_csp_filters
+from source_code.eeg.fbcsp.filter_bank import apply_filter_bank
 from source_code.eeg.prefilter.eeg_prefilter import prefilter_eeg_windows
 from source_code.evaluation.eeg_feature_checks import (
     BIOMED_MAX_WORKERS, MAX_WORKERS, RESULTS_FOLDER, SIMULATED_PERSON_SEEDS, cue_windows, run_people,
 )
+from source_code.evaluation.fbcsp_parameter_sweep import load_runs
 from source_code.evaluation.prefilter_checks import BIOMED_SUBJECTS, BLUE, GRID, INK, INK2, ORANGE, save_figure
 
 FIGURES_FOLDER = RESULTS_FOLDER / "figures"
 NOTE = "Development check, settings provisional (9 bands, 2 filters per end, 8 features)."
 
 # Measuring choices for these figures only, not pipeline settings.
-FIGURE_ORDER = 4                              # filter-bank order shown unless a figure says otherwise
+FIGURE_ORDER = 2                              # filter-bank order shown unless a figure says otherwise
 MAP_RUNS = (1, 3, 5, 8)
 MAP_BANDS_HZ = ((8, 12), (20, 24))
 MAP_PERSON = "S01"                            # the first person, fixed in advance
 CLASSES = ("flexion", "extension")
+GRID_BAND_HZ = (12, 16)
 
 plt.rcParams.update({"font.size": 10, "axes.titlesize": 11, "text.color": INK, "axes.labelcolor": INK,
                      "xtick.color": INK2, "ytick.color": INK2, "axes.edgecolor": INK2,
@@ -366,6 +370,57 @@ def plot_erd_and_blink(erd):
     save(fig, "6_erd_and_blink.png")
 
 
+# ── figure 7: where the brain is active (ERD per electrode) ───────────────────
+
+def movement_drop(subject):
+    """(subject, (2, 16)): % the 12-16 Hz strength of every site drops below the fixation baseline, flexion and extension."""
+    session_config = {**load_session_config(), "fbcsp_bands_freq_hz": [list(GRID_BAND_HZ)], "fbcsp_filter_order": FIGURE_ORDER}
+    rate_hz = session_config["eeg_sampling_rate_hz"]
+    length = window_sample_count(session_config["eeg_window_length_s"], rate_hz)
+    strengths = {"fixation": [], "flexion": [], "extension": []}
+    # → load_runs: source_code/evaluation/fbcsp_parameter_sweep.py
+    for eeg_uv, raw_rate_hz, referenced_uv, trials in load_runs(subject, session_config):
+        ends = prefilter_eeg_windows(eeg_uv, raw_rate_hz, session_config, "decoder").window_end_sample_indices
+        band_uv = apply_filter_bank(referenced_uv, session_config)[0][0]
+        for start_s, end_s, label in trials:      # the start is left out: filter delay and reaction time
+            first = round((start_s + (0.5 if label == "fixation" else 1.0)) * rate_hz)
+            kept = ends[(ends - length >= first) & (ends <= round(end_s * rate_hz))]
+            if len(kept):
+                strengths[label].append(np.mean([band_uv[:, end - length:end].var(axis=-1) for end in kept], axis=0))
+    baseline, flexion, extension = (np.mean(strengths[label], axis=0) for label in ("fixation", *CLASSES))
+    return subject, 100 * (1 - np.stack([flexion, extension]) / baseline)
+
+
+def plot_activity_grid(drops):
+    """Square grid, one cell per electrode: flexion, extension and their difference, average over people."""
+    flexion, extension = drops.mean(axis=0)
+    names, rows, columns = load_session_config()["eeg_channel_names"], ("FC", "C", "CP"), "531z246"
+    colours = plt.get_cmap("RdYlBu_r").copy()
+    colours.set_bad("#e6e6e6")
+    fig, axes = plt.subplots(3, 1, figsize=(11, 14.5), layout="constrained")
+    for axis, values, title in zip(axes, (flexion, extension, np.abs(flexion - extension)),
+                                   ("Elbow flexion", "Elbow extension", "Difference between flexion and extension")):
+        grid = np.full((len(rows), len(columns)), np.nan)
+        for name, value in zip(names, values):
+            grid[rows.index(name[:-1]), columns.index(name[-1])] = value
+        image = axis.imshow(grid, cmap=colours, vmin=0, vmax=40)
+        for (row, column_idx), value in np.ndenumerate(grid):
+            empty = np.isnan(value)
+            axis.text(column_idx, row, "no\nelectrode" if empty else f"{rows[row]}{columns[column_idx]}\n{value:.0f}%",
+                      ha="center", va="center", fontsize=10 if empty else 15, fontweight="normal" if empty else "bold",
+                      color="#777777" if empty else "white" if value > 33 or value < 5 else INK)
+        axis.set_xticks([1, 3, 5], ["LEFT side of the head", "MIDDLE", "RIGHT side of the head"], fontsize=13)
+        axis.set_yticks(range(3), ["Front\n(FC)", "Centre\n(C)", "Back\n(CP)"], fontsize=13)
+        axis.tick_params(length=0)
+        axis.grid(False)
+        axis.spines[:].set_visible(False)
+        axis.set_title(title, fontsize=17, fontweight="bold", loc="left")
+    fig.colorbar(image, ax=axes, shrink=0.5).set_label("Brain activity (% the rhythm drops below baseline)\nblue = little, red = strong", fontsize=13)
+    fig.suptitle(f"Brain activity during movement: real EEG of {len(drops)} people, {GRID_BAND_HZ[0]}\u2013{GRID_BAND_HZ[1]} Hz", fontsize=18)
+    save_figure(fig, FIGURES_FOLDER / "7_brain_activity_grid.png", "")
+    return flexion, extension
+
+
 def main():
     """Draw all figures and print the numbers of figures 4, 5 and 6."""
     FIGURES_FOLDER.mkdir(parents=True, exist_ok=True)
@@ -380,6 +435,8 @@ def main():
     erd = run_people(simulated_erd, SIMULATED_PERSON_SEEDS, BIOMED_MAX_WORKERS)
     print("figure 6 ERD ratio (flexion, extension):", {name: np.round(ratios, 3).tolist() for name, ratios in erd.items()})
     plot_erd_and_blink(erd)
+    drops = run_people(movement_drop, list(BIOMED_SUBJECTS), BIOMED_MAX_WORKERS)
+    print("figure 7 drop (flexion, extension):", np.round(plot_activity_grid(np.stack(list(drops.values()))), 0).tolist())
 
 
 if __name__ == "__main__":

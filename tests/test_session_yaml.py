@@ -34,7 +34,7 @@ SECTION_8_CONFIG_VALUES = {
     ],
     "csp_filters_per_end": 2,
     "selected_feature_count": 8,
-    "fbcsp_filter_order": 4,
+    "fbcsp_filter_order": 2,
     "fbcsp_random_seed": 20261226,
     "fbcsp_min_trials_per_class": 10,
     "erd_band_freq_hz": [8, 30],

@@ -58,6 +58,6 @@ System delay = filters + vote 125 + 60 assumed for computing, wireless and scree
 
 | Bank order | Median (ms) | Max (ms) |
 |---|---|---|
-| 4 | 14.2 | 26.3 |
-| 2 | 10.2 | 16.1 |
+| 4 | 37.3 | 197.7 |
+| 2 | 29.0 | 59.9 |
 

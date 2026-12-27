@@ -385,9 +385,9 @@ Mode: One piece of work
  └──────────────┬───────────────┘
    • 9 bands: 4-8, 8-12, ..., 36-40 Hz
    • Runs on the running signal, before windowing; past samples only
-   • First 1.5 s after a start discarded (order 4 needs 1.1 s to settle, A50)
+   • First 1.5 s after a start discarded (order 2 needs 0.7 s to settle, A50)
    • Bad electrode: training stops and names it; live gives "no EEG decision"
-   Method:  Butterworth order 4 per band (fbcsp_filter_order; order 2 compared on the same data)
+   Method:  Butterworth order 2 per band (fbcsp_filter_order; order 4 was slower and not better, A50)
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -419,6 +419,7 @@ Mode: One piece of work
  └──────────────┬───────────────┘
    • One linear SVM per class -> Platt probability
    • Divide by the sum so the 3 values sum to 1
+   • Comparison at M5: LDA on the same features and splits (Sponsor, 2026-12-28)
    Method:  sklearn SVC(kernel='linear') + CalibratedClassifierCV(method='sigmoid')
                 │
                 ▼
@@ -927,7 +928,7 @@ Mode: One piece of work
 | `spatial_filter_weights` | w | CSP filter | vector | computed | source_code/eeg/fbcsp/csp_spatial_filters.py |
 | `log_variance_features` | g | CSP features | 36 per class model | computed | source_code/eeg/fbcsp/log_variance_features.py |
 | `selected_feature_count` | — | Features kept by MI | 8 | config | source_code/eeg/fbcsp/mutual_info_selection.py |
-| `fbcsp_filter_order` | — | Butterworth order of the filter bank | 4 (order 2 compared, A50) | config | source_code/eeg/fbcsp/filter_bank.py |
+| `fbcsp_filter_order` | — | Butterworth order of the filter bank | 2 (was 4, A50) | config | source_code/eeg/fbcsp/filter_bank.py |
 | `fbcsp_random_seed` | — | Seed for feature ranking | 20261226 | config | source_code/eeg/fbcsp/mutual_info_selection.py |
 | `fbcsp_min_trials_per_class` | — | Fewest trials per class before training may start | 10 (no source, A50) | config | source_code/eeg/fbcsp/csp_spatial_filters.py |
 | `erd_band_freq_hz` | — | mu/beta band for ERD | [8, 30] Hz | config | source_code/eeg/erd/erd_band_power.py |
@@ -1093,7 +1094,7 @@ Each milestone runs the five phases of P1 (Identify → Design → Validate → 
 | M2 | Pre-processing | source_code/common/, source_code/eeg/prefilter/, source_code/emg/prefilter/ | Acquisition Engineer (source_code/common/ first), then EEG Engineer ∥ EMG Engineer, Signal QA Engineer, Evaluation Scientist | 50 Hz sine attenuated ≥ 30 dB; in-band sine within 1 dB; correct window count and overlap; artefact flags fire on synthetic blinks | Tests pass |
 | M3 | EMG features | source_code/emg/activity_features/, source_code/emg/fatigue_features/ | EMG Engineer, Signal QA Engineer, Evaluation Scientist | RMS of a sine = A/√2; MNF/MDF of a pure tone = that tone; co-activation ≈ 1 / 0 on synthetic flex / ext; MDF slope recovers a known trend | Tests pass |
 | M4 | EEG features | source_code/eeg/fbcsp/, source_code/eeg/erd/ | EEG Engineer (can run ∥ M3), Signal QA Engineer, Evaluation Scientist | CSP separates a simple test signal with a known, strong pattern > 90% (proves the code, not the method; Sponsor, 2026-12-26); ERD sign correct; selected features = 8 | Tests pass |
-| M5 | Decoders | source_code/eeg/classifier/, source_code/emg/classifier/ | EEG Engineer ∥ EMG Engineer, Signal QA Engineer, Evaluation Scientist | Probabilities sum to 1; simulator accuracy above chance; flexion vs extension on real people judged against the 60% target of A20 (Biomed_SPC as development check, own session 1 decides) | Both decoders train and predict through one interface |
+| M5 | Decoders | source_code/eeg/classifier/, source_code/emg/classifier/ | EEG Engineer ∥ EMG Engineer, Signal QA Engineer, Evaluation Scientist | Probabilities sum to 1; simulator accuracy above chance; flexion vs extension on real people judged against the 60% target of A20 (Biomed_SPC as development check, own session 1 decides); EEG decoder: LDA compared with SVM on the same features and splits (SPONSOR_TODO 25) | Both decoders train and predict through one interface |
 | M6 | Fatigue branch | source_code/fatigue/, source_code/common/feature_scaling.py | Fatigue & Fusion Engineer, Signal QA Engineer, Evaluation Scientist | Reproduces the calculation example (f = 0.359, α = 0.415); simulator Spearman(f, true F) > 0.8; levels and countdown correct | Tests pass; no test data in training or scaling |
 | M7 | Fusion and decision | source_code/fusion/ | Fatigue & Fusion Engineer, Signal QA Engineer, Evaluation Scientist | Worked example (0.079, 0.692, 0.229); fallback triggers below 0.60; vote correct; methods A and B (7.7) both run on the same windows | Tests pass; A and B accuracy reported side by side |
 | M8 | Evaluation and latency | source_code/evaluation/, source_code/coupling/ | Evaluation Scientist (build), Signal QA Engineer, Real-time Test Engineer | Metrics match scikit-learn; permutation on random labels p > 0.05; leakage guard fails on overlap; onset latency recovers a simulated delay | `apps/run_offline.py` writes all result tables |
@@ -1102,7 +1103,7 @@ Each milestone runs the five phases of P1 (Identify → Design → Validate → 
 | M10 | Database and lifetime report | source_code/report/ | Twin Engineer, Signal QA Engineer, Evaluation Scientist | Report regenerates identically from the database; checker rejects an altered number | Report produced from the database |
 | S1–S4 | Stretch (after M10) | Training sequence (S1), Remotion video (S2), feedback report (S3), camera rep counting (S4) | as needed | per item | User approves each one |
 
-**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)); reopened 2026-12-22: simulator signals now fitted to real people (revised REQ-M1-03/-04 accepted by the Sponsor). M2 done 2026-12-22 (331 tests pass; 10 of 10 requirements met, accepted by the Sponsor, [M2 report](source_code/evaluation/results/02_prefilter/M2_report.md)). M9 started early 2026-12-24 at the Sponsor's request: the subject journey, the impedance colour logic and the subject window (plain look, design to follow) are built; the operator dashboard (M9a) has its content fixed in 7.8 and goes to Claude Design next, no code yet. M4 built 2026-12-27: 9 of 9 requirements met on development checks ([results](source_code/evaluation/results/04_eeg_features/)); stays open until EEG-Q01 is answered and the filter order is decided (SPONSOR_TODO item 20). M3, M5–M10 and S1–S4 open.
+**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)); reopened 2026-12-22: simulator signals now fitted to real people (revised REQ-M1-03/-04 accepted by the Sponsor). M2 done 2026-12-22 (331 tests pass; 10 of 10 requirements met, accepted by the Sponsor, [M2 report](source_code/evaluation/results/02_prefilter/M2_report.md)). M9 started early 2026-12-24 at the Sponsor's request: the subject journey, the impedance colour logic and the subject window (plain look, design to follow) are built; the operator dashboard (M9a) has its content fixed in 7.8 and goes to Claude Design next, no code yet. M4 done 2026-12-28: 9 of 9 requirements met on development checks ([results](source_code/evaluation/results/04_eeg_features/)), filter order 2 and the EEG-Q01 answer accepted by the Sponsor ([M4 plan](Documentation/M4_plan.md)). Flexion vs extension from EEG alone stays near chance (about 51 %). M3, M5–M10 and S1–S4 open.
 
 ## 14. Validation check per stage
 

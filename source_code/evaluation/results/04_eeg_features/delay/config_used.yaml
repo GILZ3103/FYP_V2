@@ -30,7 +30,7 @@ fatigue_step_s: 0.5              # §8, §10
 fbcsp_bands_freq_hz: [[4, 8], [8, 12], [12, 16], [16, 20], [20, 24], [24, 28], [28, 32], [32, 36], [36, 40]]  # §8
 csp_filters_per_end: 2           # §8
 selected_feature_count: 8        # §8
-fbcsp_filter_order: 4            # §8; order 2 is compared on the same data; ASSUMPTION A50 → Documentation/ASSUMPTIONS.md#a50
+fbcsp_filter_order: 2            # §8; Sponsor 2026-12-28, was 4: faster and not less accurate; ASSUMPTION A50 → Documentation/ASSUMPTIONS.md#a50
 fbcsp_random_seed: 20261226      # §8; feature ranking
 fbcsp_min_trials_per_class: 10   # §8; ASSUMPTION A50 → Documentation/ASSUMPTIONS.md#a50
 erd_band_freq_hz: [8, 30]        # §8; mu/beta band for ERD (source_code/eeg/erd/)
