@@ -5,6 +5,9 @@ recordings/*
 *.edf
 *.bdf
 *.gdf
+# Papers: copyrighted, and this repository is public (research swarms; the registry keeps short quotes only)
+Documentation/References/full_text/
+Documentation/References/**/*.pdf
 # Large binary outputs inside stage results/ folders: regenerated, never committed
 *.npy
 *.npz
