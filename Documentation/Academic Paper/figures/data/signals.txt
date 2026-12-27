@@ -1,0 +1,33 @@
+site_correlation: (np.float64(0.7622289029252476), np.float64(-0.0546656411805125))
+flagged: {'decoder': 0, 'erd': 0}
+window_count: {'EEG decoder': 8626, 'EMG decoder': 8628, 'EEG erd': 2156, 'EMG fatigue': 2156}
+expected_window_count: {'EEG decoder': 8626, 'EMG decoder': 8628, 'EEG erd': 2156, 'EMG fatigue': 2156}
+max_pair_difference_ms: 1.0000000000047748
+max_channel_mean_uv: 7.105427357601002e-15
+eeg_sd_uv: [3.05933397 2.5332557  2.6581024  2.84101243 4.94971862 2.50153344
+ 1.73686124 1.86866114 1.83268484 2.53792218 3.5844836  2.71577514
+ 2.0713227  1.97490579 2.20696372 2.76015109]
+largest_eeg_uv: 45.30470130130859
+eeg_mu_change_db: 0.004490522174351981
+eeg_slow_change_db: -27.406504748464723
+eeg_fast_change_db: -14.20632840228495
+emg_100hz_change_db: -0.003966848105365815
+mains left at 50.0 Hz, dB: {'EEG offline': np.float64(-100.0), 'EEG live': np.float64(-100.0), 'EMG offline': np.float64(-100.0), 'EMG live': np.float64(-100.0)}
+mains left at 49.9 Hz, dB: {'EEG offline': np.float64(-28.979747679286305), 'EEG live': np.float64(-28.979747679286305), 'EMG offline': np.float64(-18.47201638806946), 'EMG live': np.float64(-18.47201638806946)}
+raw C3 S01 run 01 after 1.5 s: mean 17293.5, SD 32.24
+clean C3 S01 run 01 after 1.5 s: mean -0.0, SD 1.73
+raw biceps S01 run 01 after 1.5 s: mean 15.9, SD 378.61
+clean biceps S01 run 01 after 1.5 s: mean -0.0, SD 222.24
+
+| Subject | Beat interval (s) | Time near beats | Energy near beats: mean | Energy near beats: difference | Flexion / fixation RMS: mean | Flexion / fixation RMS: difference |
+|---|---|---|---|---|---|---|
+| S01 | 0.51 | 19% | 71% | 19% | 1.2 | 1.3 |
+| S02 | 0.68 | 15% | 79% | 17% | 1.5 | 2.9 |
+| S03 | 0.99 | 10% | 54% | 18% | 2.2 | 2.3 |
+| S04 | 0.53 | 16% | 30% | 24% | 1.6 | 1.5 |
+| S05 | 0.95 | 10% | 56% | 11% | 2.4 | 2.8 |
+| S06 | 0.82 | 12% | 47% | 15% | 1.5 | 1.6 |
+| S07 | 0.76 | 13% | 50% | 15% | 1.1 | 1.2 |
+| S08 | 0.95 | 10% | 58% | 13% | 1.6 | 2.4 |
+| S09 | 0.78 | 12% | 84% | 12% | 1.3 | 2.3 |
+

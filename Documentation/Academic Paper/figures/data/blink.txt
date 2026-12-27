@@ -1,0 +1,17 @@
+FC3: ratio 0.020, highest person 0.027, leftover 4.4 uV, usual SD 3.3 uV
+FC1: ratio 0.012, highest person 0.019, leftover 3.1 uV, usual SD 2.5 uV
+FC2: ratio 0.013, highest person 0.017, leftover 2.8 uV, usual SD 2.6 uV
+FC4: ratio 0.012, highest person 0.039, leftover 2.8 uV, usual SD 2.9 uV
+C5: ratio 0.006, highest person 0.012, leftover 1.7 uV, usual SD 4.7 uV
+C3: ratio 0.003, highest person 0.005, leftover 0.8 uV, usual SD 2.5 uV
+C1: ratio 0.002, highest person 0.005, leftover 0.5 uV, usual SD 1.7 uV
+Cz: ratio 0.003, highest person 0.009, leftover 0.7 uV, usual SD 1.9 uV
+C2: ratio 0.003, highest person 0.007, leftover 0.7 uV, usual SD 1.8 uV
+C4: ratio 0.004, highest person 0.006, leftover 0.8 uV, usual SD 2.6 uV
+C6: ratio 0.009, highest person 0.012, leftover 1.9 uV, usual SD 3.8 uV
+CP3: ratio 0.008, highest person 0.013, leftover 1.8 uV, usual SD 2.8 uV
+CP1: ratio 0.007, highest person 0.012, leftover 1.6 uV, usual SD 2.2 uV
+CPz: ratio 0.008, highest person 0.014, leftover 1.9 uV, usual SD 2.3 uV
+CP2: ratio 0.007, highest person 0.013, leftover 2.0 uV, usual SD 2.4 uV
+CP4: ratio 0.009, highest person 0.015, leftover 2.1 uV, usual SD 2.9 uV
+blinks 2832; windows with a blink that the flags drop: 34 of 11391

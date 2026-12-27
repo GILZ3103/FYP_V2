@@ -1,0 +1,8 @@
+
+| Movement | Rhythm | C3 power change, raw | after 50 Hz notch + 4-40 Hz band-pass + average reference | Subjects with a drop after the filter |
+|---|---|---|---|---|
+| flexion | mu 8-12 Hz | -25 % | -35 % | 8 of 9 |
+| extension | mu 8-12 Hz | -10 % | -2 % | 6 of 9 |
+| flexion | beta 16-24 Hz | -22 % | -28 % | 9 of 9 |
+| extension | beta 16-24 Hz | -11 % | -32 % | 9 of 9 |
+
