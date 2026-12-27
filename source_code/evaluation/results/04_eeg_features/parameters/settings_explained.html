@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FBCSP settings explained</title>
+<meta name="claude:search" content="An explainer of why each FBCSP (EEG decoding) setting has its value: filter order, band width, frequency range, CSP filters, features kept and window length. Shows bar charts of accuracy when each setting is lowered or raised, a table with the reason for every result, three causes with figures, and what is not proven. White page with a green band.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eef6f1);--soft:light-dark(#4c5551,#a9bab1);--mist:light-dark(#eafaf2,#0e2118);--line:light-dark(#cfdcd5,#28402f);--go:light-dark(#00854d,#00b86b);--grey:light-dark(#a9b5af,#52675b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px}
+p{margin:0;max-width:68ch}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto;display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+.green{background:#00a862;color:#0b0b10}.mist{background:var(--mist)}
+.soft{color:var(--soft)}
+.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 34px}
+.panel h3{font:600 16px/1.3 Inter,sans-serif;margin-bottom:6px}
+.bars{display:flex;gap:4px}
+.bars button{flex:1;border:0;background:none;padding:0;color:inherit;font:13px/1.25 Inter,sans-serif;cursor:pointer;border-radius:4px}
+.bars button:hover,.bars button[aria-pressed=true]{background:#0b0b1018}
+.bars button:focus-visible{outline:3px solid #0b0b10}
+.up,.down{display:flex;flex-direction:column;align-items:center;font-weight:600}
+.up{height:122px;justify-content:flex-end;border-bottom:2px solid #0b0b10}.down{height:62px}
+.up i,.down i{display:block;width:min(28px,70%);border:2px solid #0b0b10}
+.up i{border-radius:4px 4px 0 0;border-bottom:0}.down i{border-radius:0 0 4px 4px;border-top:0}
+.solid{background:#0b0b10}
+.val{display:block;padding-bottom:6px;min-height:40px}
+#read{font-weight:600;min-height:3.1em;border-top:2px solid #0b0b10;padding-top:12px;max-width:none}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:start;vertical-align:top;padding:16px 18px 16px 0;border-top:1px solid var(--line)}
+thead th{border-top:0;border-bottom:2px solid var(--ink);padding-block:0 8px;font-weight:600}
+.why td:first-child{width:17%}.why td:not(:first-child){width:27.6%}
+.why b{display:block}.why .v{display:inline-block;margin-top:8px;padding:2px 9px;border-radius:4px;background:var(--mist);font-weight:600;font-size:14px}
+.why .v.ch{background:#00a862;color:#0b0b10}
+.why p+p,.why p+b{margin-top:12px}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px 56px;align-items:start}
+.txt{display:grid;gap:14px}
+.fig{display:grid;gap:7px}.fig h3{font:600 15px/1.35 Inter,sans-serif;margin-top:10px}.fig h3:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 7.2em;gap:12px;align-items:center;font-size:15px}
+.track{height:20px;display:flex;gap:2px}
+.track i{border-radius:0 4px 4px 0;background:var(--grey)}.track i.g{background:var(--go)}
+.now{font-weight:600}
+svg{display:block;width:100%;height:290px}svg text{font:13px Inter,sans-serif;fill:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 34px}
+.facts b{display:block;font:500 clamp(30px,4vw,46px)/1.05 "Space Grotesk",sans-serif}
+.limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 56px}.limits h3{margin-bottom:6px}
+.scroll{overflow-x:auto}.scroll table{font-size:14px;min-width:720px;font-variant-numeric:tabular-nums}.scroll td,.scroll th{padding-block:7px}
+summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+@media(max-width:900px){.panels{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}
+.stack thead{display:none}.stack,.stack tbody{display:block}.stack tr{display:grid;padding-block:18px;border-top:2px solid var(--ink)}.stack td,.why td:first-child,.why td:not(:first-child){width:auto;border:0;padding:6px 0}.stack td:first-child{font-size:18px}.stack td:not(:first-child)::before{content:attr(data-l);display:block;color:var(--soft);font-size:14px}}
+@media(max-width:560px){.panels,.limits{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,6.4em) minmax(0,1fr) 6.4em;gap:8px;font-size:14px}}
+</style></head><body>
+
+<header class="band green"><div class="in">
+<h1>Only the filter order should change</h1>
+<p>We moved each FBCSP setting down and up, one at a time, on recordings from 9 real people. The score is how often a window is correctly classified as baseline (the 2 s fixation period) or movement execution (the 3 s cue period). Guessing gives 50%. The settings in use now give 66.7%.</p>
+<div class="panels" id="panels"></div>
+<p id="read" aria-live="polite">Bars show the change in accuracy, in points, against the settings in use now. Solid = a clear change. Hollow = too small to tell from chance. Select a bar for its numbers.</p>
+</div></header>
+
+<section class="band"><div class="in">
+<h2>What each change does, and why</h2>
+<table class="why stack">
+<thead><tr><th>Setting</th><th>If you lower it</th><th>If you raise it</th><th>Why this value</th></tr></thead>
+<tbody>
+<tr><td><b>Filter order</b>now 4<br><span class="v ch">Change to 2</span></td>
+<td><b>2: 68.5%, better. Delay 372 ms</b><p>A lower order holds on to old signal for less time: 187 ms instead of 317 ms in the slowest band. The window shows the movement sooner.</p><p>The price is a softer edge. About 30% of the neighbouring band's amplitude leaks in, instead of 10%. That did not cost accuracy here.</p></td>
+<td><b>6: 65.6%, no clear change. Delay 624 ms</b><p>The edge is sharper: only 3% leaks in. But old signal stays for 439 ms, so more windows still show the time before the movement.</p></td>
+<td><p>Order 4 has no good reason. It gives 502 ms, just over our 500 ms limit, and its sharper edge brings no accuracy. Order 2 is both faster and more accurate.</p></td></tr>
+
+<tr><td><b>Band width and number of bands</b>now 4 Hz, 9 bands<br><span class="v">Keep, with order 2</span></td>
+<td><b>3 Hz, 12 bands: 66.1%, no clear change</b><b>2 Hz, 18 bands: 63.6%, worse. Delay 776 ms</b><p>A narrow band lets less signal through, so its strength jumps around by luck. Narrow filters are also slower.</p><p>And 18 bands give 72 features to choose from instead of 36, with the same few trials to choose them by.</p></td>
+<td><b>6 Hz, 6 bands: 68.0%, better. Delay 406 ms</b><b>12 Hz, 3 bands: 68.9%, better. Delay 306 ms</b><p>Wider bands are steadier and faster. With order 2 this lead shrinks to 0.7 points and is no longer clear, so most of it probably came from speed.</p><b>36 Hz, 1 band: 67.0%, no clear change</b><p>Steadiest and fastest, but all rhythms are mixed into one number.</p></td>
+<td><p>These are one setting: 36 Hz ÷ 4 Hz = 9 bands.</p><p>4 Hz is wide enough to be fairly steady, and narrow enough to keep the mu rhythm (8–12 Hz) in its own band. It is also the published layout. It is not proven best: 3 to 7 bands do as well.</p></td></tr>
+
+<tr><td><b>Frequency range</b>now 4–40 Hz<br><span class="v">Keep</span></td>
+<td><b>8–32 Hz: 67.3%, 0.6 points better</b><b>4–28 Hz: 67.3%, 0.6 points better</b><p>Movement mainly changes mu (8–12 Hz) and beta (13–30 Hz). Above 32 Hz the brain signal is weak and muscle noise is stronger, so those bands mostly add poor choices.</p><p>Dropping 4–8 Hz alone changes nothing in accuracy (8–40 Hz: 66.8%), but saves 42 ms because that is the slowest band.</p></td>
+<td><b>Not tested</b><p>Our earlier filter already stops at 4 and 40 Hz. Below 4 Hz, eye movement and electrode drift are strong. Above 40 Hz we get close to the 50 Hz mains noise.</p></td>
+<td><p>It covers mu and beta with room on both sides, for people whose rhythms sit a little higher or lower. A gain of 0.6 points is too small to redesign for.</p></td></tr>
+
+<tr><td><b>CSP filters per end</b>now 2<br><span class="v">Keep</span></td>
+<td><b>1: 66.2%, no clear change</b><p>Only the single strongest electrode pattern is kept for each side. The second pattern helps a little at most.</p></td>
+<td><b>3: 67.3%, no clear change</b><b>4: 67.0%, no clear change</b><p>CSP sorts its patterns by how much they differ between the two classes. The third and fourth differ less, so they add little. We also still keep only 8 features in the end.</p></td>
+<td><p>2 is the published value. The result is almost flat from 1 to 4, so this setting is not critical.</p></td></tr>
+
+<tr><td><b>Features kept</b>now 8<br><span class="v">Keep, best supported</span></td>
+<td><b>4: 65.5%, worse</b><b>2: 63.6%, worse</b><p>Useful information is thrown away. The movement shows in more than one band and more than one electrode pattern.</p></td>
+<td><b>12: 66.8%, 16: 66.7%, 36: 66.2%, no clear change</b><p>The extra features are the weaker ones. With only 42 movement trials to learn from, the classifier starts to memorise those trials instead of learning the movement.</p></td>
+<td><p>8 is the smallest number we tested that loses nothing. Fewer is clearly worse, and more adds only memorising.</p></td></tr>
+
+<tr><td><b>Window length</b>now 0.5 s<br><span class="v">Keep, a speed trade</span></td>
+<td><b>0.25 s: 63.8%, worse. Reacts in 627 ms</b><p>It holds just one cycle of a 4 Hz wave. The strength measured from so little signal is mostly luck.</p></td>
+<td><b>1 s: 71.7%, better. Reacts in 1.0 s</b><b>1.5 s: 74.3%, better. Reacts in 1.25 s</b><p>More signal is averaged, so the reading is calmer. But long windows are also scored later in the movement, when it is easier to see.</p><p>Compared at the same moment, 1 s still leads by 3.8 points. 1.5 s has no clear lead.</p></td>
+<td><p>0.5 s is a compromise: two cycles of the slowest wave, and a reaction time of about 0.75 s. 1 s is the only longer window that still leads when compared fairly, and it costs a quarter of a second.</p></td></tr>
+</tbody></table>
+<p class="soft">Delay is for the slowest band. It is the filter time plus 125 ms for the vote and 60 ms assumed for computing, wireless and screen. Reaction adds half a window.</p>
+</div></section>
+
+<section class="band mist"><div class="in two">
+<div class="txt"><h2>Cause 1: a slow filter shows old signal</h2>
+<p>A filter needs time to respond. So the first window after a movement starts still contains signal from before it, yet we expect the answer “movement execution”. The slower the filter, the more often this goes wrong.</p>
+<p>We tested this. If delay is the reason, order 2 should win most just after the movement starts, and less later on. That is what happened: its lead falls from 3.6 points to 1.5, where it is no longer clear.</p>
+<p class="soft">The top figure treats the filter as a simple time shift, which is a simplification. Part of the lead may have another reason.</p></div>
+<div class="fig" id="f1"></div>
+</div></section>
+
+<section class="band"><div class="in two">
+<div class="txt"><h2>Cause 2: too little signal is mostly luck</h2>
+<p>FBCSP measures how strong a rhythm is. EEG strength goes up and down by itself, so a short or narrow reading can be high or low by chance. More time or more width averages this out.</p>
+<p>The size of this luck is 1 ÷ √(band width × window length). With 4 Hz and 0.5 s it is 71% of the reading. That is still a lot, and it is one reason why accuracy is not higher.</p>
+<p>Delay cannot explain this one. Measured late in the movement, 1.5 to 2 s in, the 2 Hz bands are still 3.3 points worse and the 0.25 s window is still 2.6 points worse.</p></div>
+<div class="fig" id="f2"></div>
+</div></section>
+
+<section class="band mist"><div class="in two">
+<div class="txt"><h2>Cause 3: too many features means memorising</h2>
+<p>With more features, the classifier always looks better on the trials it learned from. On new trials it stops improving at 8. The growing gap is memorising.</p>
+<p>In the real session we train on one calibration block of about this size, so the same thing would happen to us.</p></div>
+<div class="fig"><h3>Correct windows (%) by number of features kept</h3><svg id="f3" role="img" aria-label="Training accuracy rises from 74 to 92 percent as features go from 2 to 36. Accuracy on new trials rises from 64 to 67 percent at 8 features and then stays flat."></svg></div>
+</div></section>
+
+<section class="band green"><div class="in">
+<h2>Recommended: order 2, everything else as it is</h2>
+<div class="facts"><div><b>68.5%</b>correct on new trials, up from 66.7%</div><div><b>372 ms</b>delay, down from 502 ms, limit 500 ms</div><div><b>622 ms</b>until half the window shows the movement, down from 752 ms</div><div><b>10.5 dB</b>cut in the middle of the next band, down from 20.2 dB</div></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>What these results do not prove</h2>
+<div class="limits">
+<div><h3>No setting separates flexion from extension</h3><p>That score stays between 50% and 52% for every value we tried. So the low score does not come from a badly chosen setting.</p></div>
+<div><h3>The filter bank is not proven better than one band</h3><p>One wide band, which is plain CSP, was not clearly worse than 9 bands on this data. We can say 9 bands follows the published method, not that it is the best number.</p></div>
+<div><h3>Small gains may be chance</h3><p>We compared many values, so one or two “clear” results are expected to be false alarms. The settings were also compared on the same 9 people. A new group could give slightly different numbers.</p></div>
+<div><h3>The baseline is not true rest</h3><p>It is the 2 seconds in which the person looks at a cross and waits. Head movement during the task may also help the movement execution score.</p></div>
+</div>
+<details><summary>All measured numbers</summary><div class="scroll"><table><thead><tr><th>Setting</th><th>Value</th><th>New trials</th><th>Change ± 95% range</th><th>Training trials</th><th>Flexion vs extension</th><th>Delay</th><th>Reaction</th></tr></thead><tbody id="all"></tbody></table></div></details>
+</div></section>
+
+<script>{
+// value, accuracy, change, ±, training, flex/ext, delay, reaction, clear?   (null change = now)
+const N=(v)=>[v,66.7,null,0,83.1,51.0,502,752,0];
+const D=[
+["Filter order",[["2",68.5,1.8,1.1,82.6,50.9,372,622,1],N("4"),["6",65.6,-1.1,1.1,83.0,50.5,624,874,0]]],
+["Band width (number of bands)",[["2 Hz (18)",63.6,-3.1,1.0,84.3,50.4,776,1026,1],["3 Hz (12)",66.1,-.6,1.1,83.8,50.8,595,845,0],N("4 Hz (9)"),["5.1 Hz (7)",67.6,.9,1.2,82.6,51.7,439,689,0],["6 Hz (6)",68.0,1.3,1.0,82.7,51.4,406,656,1],["12 Hz (3)",68.9,2.2,1.6,81.1,52.1,306,556,1],["36 Hz (1)",67.0,.3,2.8,74.5,52.0,239,489,0]]],
+["Window length",[["0.25 s",63.8,-2.9,.8,77.4,51.0,502,627,1],N("0.5 s"),["1 s",71.7,5.0,1.3,89.5,50.8,502,1002,1],["1.5 s",74.3,7.6,1.9,92.3,49.8,502,1252,1]]],
+["Features kept",[["2",63.6,-3.0,1.8,74.3,49.8,502,752,1],["4",65.5,-1.2,1.1,78.6,50.4,502,752,1],N("8"),["12",66.8,.1,.5,86.0,50.4,502,752,0],["16",66.7,.1,.9,87.6,50.6,502,752,0],["36",66.2,-.5,1.2,91.7,51.2,502,752,0]]],
+["CSP filters per end",[["1",66.2,-.5,1.0,83.4,50.7,502,752,0],N("2"),["3",67.3,.6,.6,82.4,50.5,502,752,0],["4",67.0,.3,.6,81.9,50.3,502,752,0]]],
+["Frequency range",[["4–28 Hz",67.3,.6,.5,82.7,50.9,502,752,1],["8–32 Hz",67.3,.6,.5,82.7,50.9,460,710,1],["4–32 Hz",67.1,.4,.3,82.9,51.2,502,752,1],["8–40 Hz",66.8,.1,.3,82.9,50.6,460,710,0],N("4–40 Hz")]]];
+const $=i=>document.getElementById(i),sg=c=>(c>0?"+":"−")+Math.abs(c).toFixed(1),PX=13;
+$("panels").innerHTML=D.map(([t,r],i)=>`<div class="panel"><h3>${t}</h3><div class="bars">${r.map((d,j)=>{const c=d[2],b=c===null?"":`<i class="${d[8]?"solid":""}" style="height:${Math.max(3,Math.abs(c)*PX)}px"></i>`;
+return `<button data-i="${i}" data-j="${j}" aria-pressed="false" aria-label="${t} ${d[0]}: ${c===null?"in use now":sg(c)+" points"}"><span class="up">${c===null?"now":c>0?sg(c)+b:""}</span><span class="down">${c<0?b+sg(c):""}</span><span class="val">${d[0]}</span></button>`}).join("")}</div></div>`).join("");
+const show=e=>{const b=e.target.closest("button");if(!b)return;const [t,r]=D[b.dataset.i],d=r[b.dataset.j];
+for(const x of $("panels").querySelectorAll("button"))x.setAttribute("aria-pressed",x===b);
+$("read").textContent=`${t} ${d[0]}: ${d[1].toFixed(1)}% correct, `+(d[2]===null?"in use now":`${sg(d[2])} ± ${d[3].toFixed(1)} points, ${d[8]?"a clear change":"too small to tell from chance"}`)+`. Delay ${d[6]} ms${d[6]>500?" (over the 500 ms limit)":""}, reaction ${d[7]} ms.`};
+for(const k of ["click","pointerover","focusin"])$("panels").addEventListener(k,show);
+$("all").innerHTML=D.map(([t,r])=>r.map((d,j)=>`<tr><td>${j?"":t}</td><td>${d[0]}</td><td>${d[1].toFixed(1)}%</td><td>${d[2]===null?"in use now":sg(d[2])+" ± "+d[3].toFixed(1)+(d[8]?", clear":"")}</td><td>${d[4].toFixed(1)}%</td><td>${d[5].toFixed(1)}%</td><td>${d[6]} ms</td><td>${d[7]} ms</td></tr>`).join("")).join("");
+const row=(n,bars,v,now)=>`<div class="row${now?" now":""}"><span>${n}</span><span class="track">${bars}</span><span>${v}</span></div>`,bar=(w,g)=>`<i class="${g?"g":""}" style="width:${w}%"></i>`;
+$("f1").innerHTML=`<h3>First window after the movement starts, slowest band: grey is signal from before the movement</h3>`+
+[["Order 2",37],["Order 4, now",63],["Order 6",88]].map(([n,p],i)=>row(n,bar(p)+bar(100-p,1),p+"% old",i===1)).join("")+
+`<h3>Lead of order 2 over order 4, in points, by when the window ends</h3>`+
+[["0.5–1 s",3.6,"0.9"],["1–2 s",2.3,"1.7"],["1.5–2 s",1.5,"2.1"]].map(([n,p,e])=>row(n,bar(p/3.6*100,1),`+${p} ± ${e}`)).join("");
+const luck=a=>a.map(([n,p,w])=>row(n+(w?", now":""),bar(p,w),p+"%",w)).join("");
+$("f2").innerHTML=`<h3>Luck in one reading, by band width (0.5 s window)</h3>`+luck([["2 Hz",100],["3 Hz",82],["4 Hz",71,1],["6 Hz",58],["12 Hz",41]])+
+`<h3>Luck in one reading, by window length (4 Hz band)</h3>`+luck([["0.25 s",100],["0.5 s",71,1],["1 s",50],["1.5 s",41]]);
+const s=$("f3"),F=D[3][1],draw=()=>{const w=s.clientWidth,x=i=>40+i*(w-64)/5,y=v=>250-(v-50)*4.6;
+const line=(k,c,up)=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${F.map((d,i)=>x(i)+","+y(d[k])).join(" ")}"/>`+F.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d[k])}" r="5" fill="${c}"/><text x="${x(i)}" y="${y(d[k])+(up?-12:22)}" text-anchor="middle">${d[k].toFixed(0)}</text>`).join("");
+s.innerHTML=`<line x1="30" x2="${w-8}" y1="250" y2="250" stroke="var(--ink)"/><text x="40" y="243">50 = guessing</text>`+line(4,"var(--grey)",1)+line(1,"var(--go)",0)+
+`<text x="${x(5)+8}" y="${y(91.7)-34}" text-anchor="end">Trials it learned from</text><text x="${x(5)}" y="${y(66.2)+42}" text-anchor="end">New trials</text>`+F.map((d,i)=>`<text x="${x(i)}" y="272" text-anchor="middle" ${d[0]==="8"?'font-weight="600"':""}>${d[0]}${d[0]==="8"?" now":""}</text>`).join("")};
+const ro=new ResizeObserver(draw);ro.observe(s);draw();
+const heads=[...document.querySelectorAll(".why th")].map(h=>h.textContent);
+for(const r of document.querySelectorAll(".why tbody tr"))[...r.cells].forEach((c,i)=>c.dataset.l=heads[i]);
+}</script></body></html>
