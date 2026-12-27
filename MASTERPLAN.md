@@ -41,7 +41,7 @@ Five deliverables are core and three are stretch goals; the core set alone makes
 | 2 | Dominant signal by fatigue state | Core | EEG vs EMG contribution at low, moderate, high fatigue | 7.10 (dominance by level) | Per-level accuracy of each decoder; paper α vs fixed α = 0.5 |
 | 3 | Fatigue level | Core | Low / moderate / high per window | 7.6 | Accuracy, macro F1, Spearman correlation of f with Borg; EMG-only vs EMG + ERD |
 | 4 | Lifetime report | Core (basic), stretch (RAG) | Session history, fatigue recovery, EEG-to-EMG latency trend | 7.9 | Every report number matches the database |
-| 7 | Operator dashboard | Core | Live signals, action, fatigue level, alerts | 7.8 | SUS score; latency < 500 ms |
+| 7 | Operator dashboard | Core | Live signals, action, fatigue level, alerts; a separate subject screen with cues and the fatigue form | 7.8 | SUS score; latency < 500 ms |
 | 5 | Optimal training sequence | Stretch | Sets, repetitions and rest per person | 7.6 (prediction) | Predicted vs actual repetitions to high |
 | 6 | Guide video (Remotion) | Stretch | Animated movement and pace | separate `remotion/` | Participants follow it unaided |
 | 8 | User feedback report | Stretch | Plain-language summary and advice | 7.9 | Clarity rating |
@@ -62,9 +62,10 @@ The build team is organised around the parts of this system, like a small biomed
 | Fatigue & Fusion Engineer | `general-purpose` | `source_code/fatigue/`, `source_code/fusion/`, `source_code/common/feature_scaling.py` |
 | Evaluation & Statistics Scientist | `general-purpose` | `source_code/evaluation/`, `source_code/coupling/`, each stage folder's `results/` subfolder; the Evaluate phase of every milestone |
 | Digital Twin & Reporting Engineer | `general-purpose` | `source_code/twin/`, `source_code/report/`, `apps/` |
-| Integration & Real-time Test Engineer | `general-purpose` | Offline, replay and live runs; latency |
+| Integration & Real-time Test Engineer | `general-purpose` | Offline, replay and live runs; latency; `tests/end_to_end/` (whole-app tests) |
 | Signal QA / Verification Engineer | `ecc:python-reviewer` + `ecc:code-reviewer` | The Validate phase of every milestone |
 | Design-History Documentation Specialist | `general-purpose` | ASSUMPTIONS.md, milestone status and links |
+| Interface Design Reviewer | `general-purpose` | Design briefs, check of each Claude Design export, screenshot review, SUS test (deliverable 7) |
 
 | Phase | Owner | Output | Gate passes when |
 |---|---|---|---|
@@ -73,6 +74,8 @@ The build team is organised around the parts of this system, like a small biomed
 | 3. Validate | Signal QA / Verification Engineer | pytest, section 14 check, traceability, review findings | Every requirement tested; no blocking finding (G3) |
 | 4. Evaluate | Evaluation & Statistics Scientist (+ Integration & Real-time Test Engineer in M8–M10) | Measured value and verdict per acceptance criterion; before/after evidence in each stage folder's `results/` | Every criterion has a number and a verdict (G4) |
 | 5. Refine | Product Manager; Design-History Documentation Specialist for close-out | Accept / fix / rework / re-identify per requirement; ASSUMPTIONS.md, LOGS.md and links updated | All accepted or sent back (G5) |
+
+**Sources:** research swarms find and check published evidence (`/research`, AGENT_ROLES.md section 8). Checked claims: [Documentation/References/EVIDENCE.md](Documentation/References/EVIDENCE.md); claims waiting for the Sponsor: [TO_REVIEW.md](Documentation/References/TO_REVIEW.md).
 
 **Agent role prompts, gates and refine rules are locked** in [Documentation/AGENT_ROLES.md](Documentation/AGENT_ROLES.md).
 - No agent, the Product Manager included, changes a role prompt, adds or removes a role, or changes a role's tools or scope **without stopping and asking the Sponsor (the user) first**.
@@ -106,10 +109,11 @@ Never put everything in one file. Code is split by category and sub-category ([s
 
 | Signal | Device | Electrodes | Sites | Rate | Used for |
 |---|---|---|---|---|---|
-| EEG | g.tec **g.Nautilus PRO**, base station 16 Flexible (specs from memory, check the manual: A23) | **16 active** + reference (earlobe) + ground | FC3, FC1, FC2, FC4, C5, C3, C1, Cz, C2, C4, C6, CP3, CP1, CPz, CP2, CP4 | 500 Hz | All 16 go to the EEG decoder. C3 alone gives the fatigue ERD |
+| EEG | g.tec **g.Nautilus PRO**, base station 16 Flexible (model confirmed from the device label, 2026-12-24; remaining specs: A23) | **16 active gel electrodes (g.SCARABEO)** + reference (earlobe) + ground | FC3, FC1, FC2, FC4, C5, C3, C1, Cz, C2, C4, C6, CP3, CP1, CPz, CP2, CP4 | 500 Hz | All 16 go to the EEG decoder. C3 alone gives the fatigue ERD |
 | EMG | **Separate device**, model open (section 17) | **5**: 2 on the biceps (bipolar), 2 on the triceps (bipolar), 1 reference on bone | Biceps brachii, triceps brachii | ≥ 1000 Hz | 2 channels feed both the EMG decoder and the fatigue features |
 | Sync | LSL (Lab Streaming Layer); markers through the g.Nautilus DIGITAL IN or a software marker stream | | | | One clock for EEG, EMG and markers |
 
+- **Gel electrodes (Sponsor, 2026-12-24):** each g.SCARABEO electrode needs conductive gel put into it before the impedance check. If a site is not green, add gel or refit it, then measure again (flow 7.8, page 2). The built-in g.Nautilus impedance check supports g.SCARABEO.
 - **Electrodes vs features:** features are numbers computed from the recorded channels and need no extra electrodes.
 - **Why EMG is on a separate device:** the g.Nautilus maximum of 500 Hz only captures frequencies up to 250 Hz, but MNF/MDF need 20–450 Hz.
 - **Arm:** right, dominant (A24), so C3 is the contralateral site. For the left arm, use C4.
@@ -213,7 +217,8 @@ Mode: One piece of work  (source: this masterplan)
  ┌──────────────────────────────┐
  │ 8. TWIN AND DASHBOARD        │   ← flow 7.8
  └──────────────┬───────────────┘
-   • Virtual arm, live traces, fatigue level, alerts
+   • Operator: virtual arm, live traces, fatigue level, alerts
+   • Participant: cue arrows, repetition count, fatigue form
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -311,14 +316,15 @@ Mode: One piece of work
  │ 2. NOTCH FILTER              │   ← source_code/common/notch_filter.py, called by source_code/eeg/prefilter/eeg_prefilter.py
  └──────────────┬───────────────┘
    • Removes 50 Hz mains (quality factor 30)
-   Method:  scipy iirnotch; zero-phase offline, causal live
+   Method:  scipy iirnotch; past samples only (causal), same for training and live;
+            zero-phase only for the offline M2 checks
                 │
                 ▼
  ┌──────────────────────────────┐
  │ 3. BAND-PASS FILTER          │   ← source_code/common/bandpass_filter.py
  └──────────────┬───────────────┘
    • Keeps 4-40 Hz
-   Method:  Butterworth order 4 (sos)
+   Method:  Butterworth order 4 (sos), past samples only
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -337,14 +343,14 @@ Mode: One piece of work
  ┌──────────────────────────────┐
  │ 6. WINDOWING                 │   ← source_code/common/sliding_windows.py
  └──────────────┬───────────────┘
-   • Decoder: 500 ms window, 125 ms step
+   • Decoder: 500 ms window, 125 ms step, cut after the filter bank (7.4)
    • ERD for fatigue: 1 s window, 0.5 s step
                 │
                 ▼
  ┌──────────────────────────────┐
  │ 7. RESULT                    │
  └──────────────────────────────┘
-   • Clean EEG windows
+   • Clean running EEG for the decoder; clean windows for ERD
 ```
 
 ### 7.4 EEG decoder
@@ -378,15 +384,20 @@ Mode: One piece of work
  │ 4. FILTER BANK               │   ← source_code/eeg/fbcsp/filter_bank.py
  └──────────────┬───────────────┘
    • 9 bands: 4-8, 8-12, ..., 36-40 Hz
-   Method:  Butterworth order 4 per band
+   • Runs on the running signal, before windowing; past samples only
+   • First 1.5 s after a start discarded (order 4 needs 1.1 s to settle, A50)
+   • Bad electrode: training stops and names it; live gives "no EEG decision"
+   Method:  Butterworth order 4 per band (fbcsp_filter_order; order 2 compared on the same data)
                 │
                 ▼
  ┌──────────────────────────────┐
  │ 5. CSP ONE-VS-REST           │   ← source_code/eeg/fbcsp/csp_spatial_filters.py
  └──────────────┬───────────────┘
-   • Per class c and band: solve Sigma_c w = lambda Sigma_not_c w
+   • Per class c and band: solve Sigma_c w = lambda (Sigma_c + Sigma_not_c) w
    • Keep 2 largest + 2 smallest lambda -> 4 filters
-   Method:  scipy.linalg.eigh (generalised)
+   • Refitted inside each split, training trials only
+   Method:  scipy.linalg.eigh after removing empty directions (16 average-referenced
+            channels hold only 15 independent signals)
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -399,7 +410,8 @@ Mode: One piece of work
  │ 7. FEATURE SELECTION         │   ← source_code/eeg/fbcsp/mutual_info_selection.py
  └──────────────┬───────────────┘
    • Keep the 8 features with highest mutual information
-   Method:  sklearn mutual_info_classif
+   • Ranked on one average per trial; refitted inside each split
+   Method:  sklearn mutual_info_classif, fixed seed (fbcsp_random_seed)
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -418,7 +430,7 @@ Mode: One piece of work
 
 **EEG decoder method in detail**
 1. Normalised covariance of a window X (16 × samples): C = XXᵀ / tr(XXᵀ), averaged over training windows to give Σ_c and Σ_not-c.
-2. CSP solves Σ_c w = λ Σ_not-c w. The largest λ give filters strong in class c; the smallest give filters weak in c.
+2. CSP solves Σ_c w = λ (Σ_c + Σ_not-c) w, so λ runs from 0 to 1 and 0.5 means no difference (same w as Σ_c w = λ′ Σ_not-c w). The largest λ give filters strong in class c; the smallest give filters weak in c.
 3. Feature: g_j = log( var(w_jᵀX) / Σ_l var(w_lᵀX) ). The log makes the features roughly Gaussian.
 4. Mutual information I(g_j; y) = H(y) − H(y | g_j) ranks the features; the best 8 are kept per class model, which guards against over-fitting on about 40 trials.
 5. Platt scaling: P(c) = 1 / (1 + e^(A·s_c + B)), with A and B fitted on calibration data. The three values are divided by their sum.
@@ -622,6 +634,8 @@ Mode: One piece of work
 
 **Worked example** (α = 0.415): P_EMG = (0.10, 0.65, 0.25), P_EEG = (0.05, 0.75, 0.20), in the order rest, flexion, extension. P_fused = (0.079, 0.692, 0.229), so the decision is flexion. This is the M7 acceptance test.
 
+**Two methods compared (Sponsor, 2026-12-22):** **A, the main method** = the paper's formula (stages 2, 4, 5) without the stage 3 split. **B, comparison only** = the stage 3 split always on: EEG and EMG together decide rest or movement, EMG alone decides flexion or extension. Both run on the same windows and both results are always reported, overall and per fatigue level, whatever the 60% check says. Whether the live system may still switch to B below 60% is open ([SPONSOR_TODO item 7](Documentation/SPONSOR_TODO.md)).
+
 ### 7.8 Digital twin and operator dashboard
 ```
 Mode: One piece of work
@@ -645,21 +659,23 @@ Mode: One piece of work
  ┌──────────────────────────────┐
  │ 3. TWIN VIEW                 │   ← source_code/twin/twin_view.py
  └──────────────┬───────────────┘
-   • 2D virtual arm: current action, fatigue colour
-   Method:  PySide6 + pyqtgraph (open decision)
+   • 2D virtual arm: current action, outline in the fatigue colour
+   • Biceps and triceps as a heat map of EMG activity; operator only
+   Method:  PySide6
                 │
                 ▼
  ┌──────────────────────────────┐
- │ 4. OPERATOR DASHBOARD        │   ← source_code/twin/operator_dashboard.py
+ │ 4. OPERATOR DASHBOARD        │   ← source_code/twin/operator_dashboard.py; PySide6 + pyqtgraph
  └──────────────┬───────────────┘
-   • Live EEG / EMG traces, action, f, level, alpha
-   • Signal-quality flags, alert log
+   • Live traces (biceps, triceps, 1 to 3 EEG channels), action, f, level, alpha
+   • Fatigue trend with Borg, brain heat map, signal quality, alert list
                 │
                 ▼
  ┌──────────────────────────────┐
  │ 5. ALERTS                    │   ← source_code/twin/alerts.py
  └──────────────┬───────────────┘
-   • Rest alert at high fatigue; signal-quality alert
+   • Banner at high fatigue; red pop-up at f >= 0.75 or Borg >= 8
+   • Signal-quality alert; operator only
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -667,6 +683,126 @@ Mode: One piece of work
  └──────────────────────────────┘
    • Live twin and dashboard, end-to-end latency < 500 ms
 ```
+
+#### Tech stack (Sponsor, 2026-12-24)
+One Python program with two windows, both in PySide6. Claude Design makes the look from two temporary briefs (patient and operator), deleted once the designs arrive; its pages are the visual reference and are rebuilt in PySide6.
+
+| Layer | Choice | Reason |
+|---|---|---|
+| Subject window | PySide6, `source_code/twin/subject_screen.py` | Full screen on the participant's monitor; direct control of when a cue is drawn |
+| Operator window | PySide6, `source_code/twin/operator_dashboard.py` | Laptop screen; same program, so no server or browser |
+| Live traces, fatigue trend, brain heat map | pyqtgraph | Made for fast scrolling signals |
+| Virtual arm | PySide6 drawing, `source_code/twin/twin_view.py` | A simple 2D arm needs no extra library |
+| Processing | Separate thread from the windows | Drawing must not delay the signals |
+| Journey logic | `source_code/twin/session_flow.py`, `source_code/twin/device_calibration.py` (**built 2026-12-24**) | Independent of the design, so the look can change freely |
+| Devices, storage | pylsl, g.NEEDaccess SDK, SQLite | As already planned |
+
+- **Fatigue results** go to the operator window only; the subject window never receives them.
+- **Versions:** PySide6 6.12.1 for both windows, plus pyqtgraph 0.14.0 when the operator dashboard is built. Tested together on 2026-12-24: every plot type the dashboard needs draws without errors.
+- **Cue time:** the marker is written on the LSL clock right after the cue is drawn ([A45](Documentation/ASSUMPTIONS.md#a45)).
+
+#### Features
+| Screen | Must have (M9) | Later |
+|---|---|---|
+| Subject | Video with Skip, practice, countdown, arrow cues, repetition count, Borg form, rest timers, Stop | Session summary at the end |
+| Operator | Session details, Connect / Recalibrate, impedance table, three switchable live traces, current page and cue, action on a 2D arm, heat maps of both muscles and the brain, fatigue score, level and trend, Borg ratings, α, banner and red pop-up, End block, Stop | EMG calibration (once the device is chosen); repetitions to high (M6) |
+
+#### Subject screen (Sponsor, 2026-12-24)
+The participant gets a separate window from the operator dashboard. Pages run in this order, set by `run_session_steps` in `source_code/twin/session_flow.py`.
+
+| Page | Used by | Shows | Moves on when |
+|---|---|---|---|
+| 1. Session details | Operator | Blanks: participant code (P01, never a name), session number, trial number | All blanks are valid |
+| 2. Device calibration | Operator | Table of the 16 EEG sites: position, kΩ value, green / yellow / red status and what to do, with the sites that are not ready named on top (`source_code/twin/device_calibration_view.py`; limits in `source_code/twin/device_calibration.py`) | No site is red and C3 is green |
+| 3. Instruction video | Participant | The task, repetitions per set, "sets of 10 until you are very tired", what the arrows mean, how to use the fatigue form. **Skip** button from session 2 | Video ends or Skip; then 3 practice cues, not used as data |
+| 4. Ready | Participant | Short summary of the task | **Spacebar**, then a 3-2-1 countdown |
+| 5. Baseline | Participant | "Relax" and a 90 s timer | Timer ends |
+| 6. Decoder calibration | Participant | About 40 cues: arrow up, arrow down or "+" (rest), with random rest lengths | All cues done |
+| 7. Exercise set | Participant | Arrow cues at the metronome pace; live repetition count directly under the arrow | 10 repetitions done |
+| 8. Fatigue form | Participant | Borg CR-10, same wording every time | Borg < 8: a 3 s "+", then the next set starts by itself (page 7). After every 10 sets: a break until the **spacebar**. Borg ≥ 8: page 9 |
+| 9. Recovery | Participant | Rest for 1, 2 and 5 min, each followed by 5 repetitions | All done |
+| 10. End | Participant | "Thank you, session finished" | — |
+
+**Cue rules**
+- **Arrows:** up = flexion, down = extension, "+" = rest. Black on light grey (`#EBEBEB`), centred, still and equal in size, so eye movement does not differ between classes. Words appear only in the video and practice.
+- **Timing:** the program draws each cue live and sends a marker at the same moment (flow 7.2, stage 5). Cues are never played from a video file, because the markers are the decoder labels.
+- **Hands:** the spacebar and the form use the arm that is not recorded, only between sets. After the form, that hand goes back to rest before the "+" ends.
+- **Stop:** Esc on pages 5–9, or the operator, ends the session at any time and keeps the data recorded so far (presumed, SPONSOR_TODO item 12).
+- **End block (Sponsor, 2026-12-24; not built yet):** the operator can end the fatigue block at any time from the first set on. The current set stops without a Borg rating and page 9 (recovery) starts, the same path as Borg ≥ 8. For the red pop-up, the participant's request, or pain. To build in `run_session_steps` in `source_code/twin/session_flow.py`.
+- **Between sets (Sponsor, 2026-12-24):** about 10 sets per session, back to back, with a break after every 10 sets (allowed range 10–20) and at most 20 sets. The 3 s "+" keeps a clean rest signal at every fatigue level, needed for the per-level accuracy of deliverable 2. The form, ready page, break and countdown are marked `pause_noise`, because the other hand is moving there ([A44](Documentation/ASSUMPTIONS.md#a44)).
+- **Presumed timings and counts:** listed in SPONSOR_TODO item 11, set in `config/session.yaml`.
+- **Fatigue results stay hidden from the participant:** f, level, repetitions to high, the rest alert and the twin go to the operator only. Seeing them could influence the Borg ratings, which train and test the fatigue branch.
+
+**Page 2, device calibration**
+- **EEG (g.Nautilus PRO):** `Connect` finds the device and shows Connected, or an error with a retry (tip: unplug and reconnect the base station USB to reset it). `Recalibrate` measures all sites again after the operator adds gel or refits an electrode. `Continue` saves the final kΩ values with the session.
+- **EMG (added when the device is chosen):** its own `Connect` and `Recalibrate`. If the device cannot report impedance, check the signal instead: quiet at rest, clearly larger when the biceps and triceps are tensed.
+- **Colour limits:** section 9. They are placeholders until confirmed from the g.tec manual ([A43](Documentation/ASSUMPTIONS.md#a43)).
+- **Reading impedance:** `GDS_GNAUTILUS_GetImpedance` in g.tec's g.NEEDaccess SDK (`source_code/acquisition/eeg_impedance.py`). Without the SDK, the operator checks it in g.tec's software and confirms it on this page.
+- **During a session:** the operator can return here between sets if an electrode comes loose. Recording pauses, and the baseline is re-recorded or the session flagged (A3).
+
+#### Operator dashboard (Sponsor, 2026-12-24)
+Built in two parts (section 13). **M9a:** the view `live` on replayed data, with stand-in results until the decoders exist. **M9b:** the devices, the real decoders and the views `details`, `device_calibration` and `finished`.
+
+| Panel of `live` | Shows | File in source_code/twin/ |
+|---|---|---|
+| Top bar | Participant code, session, trial; what the participant sees now, with the cue; set, repetition, time since the baseline started, delay (flagged above 500 ms); a tag while results are simulated; **Check electrodes** (between sets), **End block** (first set until recovery), **Stop session** | operator_dashboard.py |
+| Signal traces | Biceps and triceps, always; plus 1 to 3 EEG channels, each switchable while running to any of the 16 sites (Sponsor, 2026-12-26); last 10 s. At the start: one EEG channel, C3. The scale adjusts itself and is shown as text | signal_traces_view.py |
+| Action and arm | REST, FLEXION or EXTENSION and a 2D arm whose outline has the fatigue colour | twin_view.py |
+| Muscle activity | Biceps and triceps of that arm as a heat map, and a sentence naming the more active one | twin_view.py |
+| Fatigue | Score, level, repetitions to high, EEG / EMG weight; trend of the whole session with limit lines at 3.3, 6.6 and 7.5; Borg rating of each set below it, never on the same axis | fatigue_view.py |
+| Brain activity | The 16 sites as a heat map; a site with a poor signal is crossed out | brain_map_view.py |
+| Alerts | Banner, red pop-up (never covers the traces) and a list with times | alerts.py, operator_dashboard.py |
+
+- **Look (accepted by the Sponsor, 2026-12-26):** light, from the Sponsor's Claude Design: page `#eef1f4`, white panels, fixed 1536 × 864 px page shown full screen. In both heat maps, darker means more active. All colours are in `source_code/twin/dashboard_style.py`.
+- **Colours:** muscle signals are blue, brain signals pink. Green, amber and red only mean the fatigue level (on the calibration page: impedance).
+- **An empty panel says why,** for example "Starts after baseline", "Fatigue score starts in session 2" or "EEG signal lost".
+- **States to test:** video, baseline, calibration, session 1, low, moderate, high, pop-up by score, pop-up by Borg, break, recovery, poor signal, signal lost, end-block question, stop question.
+- **Never more than is measured:** the arm follows the recognised action, not a measured angle ([A48](Documentation/ASSUMPTIONS.md#a48)); each muscle has one sensor, so it has one even colour.
+
+**How the values are calculated**
+- **Score on screen** = 10 × f, cut (not rounded) to one decimal, so 6.58 never shows as "6.6" with level moderate.
+- **Muscle activity** = EMG RMS over 0.25 s ÷ the resting level of the same muscle (its median in the 90 s baseline), because raw µV cannot be compared between two muscles ([A49](Documentation/ASSUMPTIONS.md#a49)). One colour scale for both muscles, from rest to the strongest activity so far in either (95th percentile, at least 2 × rest). The sentence uses the average over each movement: "About equal" if they are less than 10 % of the scale apart, "Both near rest" if both are below 10 %.
+- **Brain activity** = drop in 8–30 Hz power against the baseline, averaged over the movements of the current set and shown from 10 movements on, on a scale of 0–60 %. Flagged electrodes are left out ([A47](Documentation/ASSUMPTIONS.md#a47)).
+- **Alerts:** limits in section 9. The pop-up appears at most once per set; a second reason only goes to the list. The pop-up by score also offers **End block**.
+
+**Architecture: from signal to screen in three threads.** `apps/run_replay.py` opens the window and starts threads 1 and 2. Paths start at `source_code/`.
+```
+ THREAD 1  SENDER    replay only; in M9b the devices and the subject window send
+   replay_session_recording()             acquisition/file_replay.py
+        │
+        ▼  LSL: EEG 16 channels at 500 Hz, EMG 2 channels at 1000 Hz, markers (cue, set, Borg)
+
+ THREAD 2  WORKER    one step every 125 ms
+   RealtimePipeline.step()                twin/realtime_pipeline.py
+     1. read new samples                  acquisition/lsl_eeg_stream.py, lsl_emg_stream.py, lsl_markers.py
+     2. filter                            eeg/prefilter/eeg_prefilter.py, emg/prefilter/emg_prefilter.py
+     3. find bad electrodes               eeg/prefilter/artefact_flags.py
+     4. muscle activity ► arm heat map    twin/realtime_pipeline.py
+     5. brain activity ► head heat map    eeg/erd/erd_band_power.py
+     6. action, fatigue, EEG weight       twin/realtime_pipeline.py, stand_in_decision(); M9b: real decoders
+        │
+        ▼  one LiveState, sent as a Qt signal; the worker never waits for the screen
+
+ THREAD 3  SCREEN    the only thread that draws
+   OperatorDashboard.show_state()         twin/operator_dashboard.py
+     ├─ nothing, banner or red pop-up?    twin/alerts.py
+     └─ every panel redraws its own part
+```
+**Inside the window**
+```
+ OperatorDashboard (the window)           twin/operator_dashboard.py    PySide6
+ ├─ Top bar                               twin/operator_dashboard.py    PySide6
+ ├─ Traces: 2 muscles, 1 to 3 EEG         twin/signal_traces_view.py    lines pyqtgraph, menus PySide6
+ ├─ Arm with biceps / triceps heat map    twin/twin_view.py             PySide6, the SVG from Claude Design
+ ├─ Brain heat map                        twin/brain_map_view.py        pyqtgraph
+ ├─ Fatigue score and trend line          twin/fatigue_view.py          trend pyqtgraph, score PySide6
+ ├─ Banner and alert list                 twin/operator_dashboard.py    PySide6
+ └─ Red pop-up, never covers the traces   twin/operator_dashboard.py    PySide6
+```
+- **Only thread 3 touches the window.** If drawing is slow, the picture is late but no sample is lost: every `LiveState` carries its own samples and waits in line.
+- **Testable without a screen:** `realtime_pipeline.py` and `alerts.py` contain no PySide6.
+- **One name per value:** `LiveState` uses the `data-field` names of the design. Any value may be `None`; the panel then says why.
+- **Time per update (limit 125 ms):** processing about 5 ms (median, without decoders), redrawing about 20 ms with 1 px trace lines. Thicker lines took 70 ms to over 1 s, so the traces stay at 1 px (measured on the project laptop with sample data, 2026-12-24).
 
 ### 7.9 Session database and lifetime report
 ```
@@ -693,6 +829,9 @@ Mode: One piece of work
  └──────────────┬───────────────┘
    • dt = t_EMG_onset - t_ERD_onset per repetition
    • EMG onset: > rest mean + 3 SD for 50 ms
+   • Runs after the session on the saved signals, no time limit (Sponsor, 2026-12-27)
+   • Live filters delay EEG about 22 ms, EMG about 2 ms: dt comes out about 20 ms too short;
+     correct for it or use zero-delay filters
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -731,7 +870,7 @@ Mode: One piece of work
  │ 2. SPLITS                    │   ← source_code/evaluation/time_ordered_split.py
  └──────────────┬───────────────┘
    • Decoders: calibration block -> fatigue block, same session
-   • Fatigue: session 1 -> sessions 2-3; LOSO when n allows
+   • Fatigue: train on the other participants (both loads) -> test on the one left out (LOSO)
                 │
                 ▼
  ┌──────────────────────────────┐
@@ -773,7 +912,7 @@ Mode: One piece of work
 | `notch_quality_factor` | Q | Notch sharpness | 30 | config | source_code/common/notch_filter.py |
 | `eeg_bandpass_freq_hz` | — | EEG band-pass | [4, 40] Hz | config | source_code/eeg/prefilter/eeg_prefilter.py |
 | `emg_bandpass_freq_hz` | — | EMG band-pass | [20, 450] Hz | config | source_code/emg/prefilter/emg_prefilter.py |
-| `filter_order` | — | Butterworth order | 4 | config | source_code/common/bandpass_filter.py |
+| `filter_order` | — | Butterworth order of the pre-filters | 4 | config | source_code/common/bandpass_filter.py |
 | `eeg_flat_sd_uv` | — | Flat-channel limit | 0.5 µV | config | source_code/eeg/prefilter/artefact_flags.py |
 | `eeg_artefact_amplitude_uv` | — | Blink / jaw limit | 100 µV | config | source_code/eeg/prefilter/artefact_flags.py |
 | `eeg_window_length_s` | — | EEG decoder window | 0.5 s | config | source_code/common/sliding_windows.py |
@@ -788,6 +927,10 @@ Mode: One piece of work
 | `spatial_filter_weights` | w | CSP filter | vector | computed | source_code/eeg/fbcsp/csp_spatial_filters.py |
 | `log_variance_features` | g | CSP features | 36 per class model | computed | source_code/eeg/fbcsp/log_variance_features.py |
 | `selected_feature_count` | — | Features kept by MI | 8 | config | source_code/eeg/fbcsp/mutual_info_selection.py |
+| `fbcsp_filter_order` | — | Butterworth order of the filter bank | 4 (order 2 compared, A50) | config | source_code/eeg/fbcsp/filter_bank.py |
+| `fbcsp_random_seed` | — | Seed for feature ranking | 20261226 | config | source_code/eeg/fbcsp/mutual_info_selection.py |
+| `fbcsp_min_trials_per_class` | — | Fewest trials per class before training may start | 10 (no source, A50) | config | source_code/eeg/fbcsp/csp_spatial_filters.py |
+| `erd_band_freq_hz` | — | mu/beta band for ERD | [8, 30] Hz | config | source_code/eeg/erd/erd_band_power.py |
 | `svm_score` | s_c | SVM output for class c | — | computed | source_code/eeg/classifier/, source_code/emg/classifier/ |
 | `platt_slope`, `platt_offset` | A, B | Platt parameters | — | computed | classifier files |
 | `prob_eeg` | P_EEG(c) | EEG class probabilities | 3 values, sum 1 | computed | source_code/eeg/classifier/eeg_svm_one_vs_rest.py |
@@ -825,9 +968,12 @@ Mode: One piece of work
 | `emg_onset_sd_multiplier`, `emg_onset_min_duration_s` | — | EMG onset rule | 3, 0.05 s | config | source_code/coupling/onset_latency.py |
 | `erd_onset_drop_fraction` | — | ERD onset = C3 mu/beta 30% below rest | 0.30 | config | source_code/coupling/onset_latency.py |
 | `onset_latency_s` | Δt | t_EMG onset − t_ERD onset | s | computed | source_code/coupling/onset_latency.py |
-| `impedance_max_kohm` | — | EEG impedance limit | 10 kΩ | config | protocol check |
+| `impedance_max_kohm` | — | EEG impedance limit for green | 10 kΩ (placeholder, A43) | config | source_code/twin/device_calibration.py |
+| `impedance_moderate_max_kohm` | — | EEG impedance limit for yellow; above it is red | 20 kΩ (placeholder, A43) | config | source_code/twin/device_calibration.py |
+| `practice_cue_count` | — | Practice cues after the video, not used as data | 3 | config | source_code/twin/session_flow.py |
+| `skip_video_from_session_number`, `start_countdown_duration_s`, `live_*` (7 keys) | — | Subject-screen timings and counts (presumed, SPONSOR_TODO item 11) | see config | config | source_code/twin/session_flow.py |
 | `borg_stop_rating` | — | Stop the fatigue block (Borg 7 = high but acceptable; stop at 8) | 8 | config | protocol |
-| `max_latency_ms` | — | Live latency limit | 500 ms | config | source_code/twin/realtime_pipeline.py |
+| `max_latency_ms` | — | Live limit for the system delay (filters, vote, computing, wireless, screen); window filling not included | 500 ms | config | source_code/twin/realtime_pipeline.py |
 
 ## 9. Conditions, thresholds and decision rules
 
@@ -835,7 +981,7 @@ Mode: One piece of work
 |---|---|---|---|
 | EMG rate check | `emg_sampling_rate_hz` < 1000 | Stop with an error | source_code/acquisition/lsl_emg_stream.py |
 | EEG channel check | stream channels ≠ config list | Stop with an error | source_code/acquisition/lsl_eeg_stream.py |
-| Impedance | any EEG electrode > 10 kΩ | Refit before recording | protocol |
+| Impedance (placeholder limits, A43) | green ≤ 10 kΩ; yellow > 10 to 20 kΩ; red > 20 kΩ or no signal | Red: add gel or refit, recording blocked. Yellow: allowed, improve if possible. C3 must be green (only site of the fatigue ERD) | source_code/twin/device_calibration.py |
 | Artefact | channel SD < 0.5 µV, or \|amplitude\| > 100 µV | Drop the window | source_code/eeg/prefilter/artefact_flags.py |
 | Blink check (evaluation only) | leftover blink > 0.10 of the blink at the eye, at any EEG site | Sponsor chooses ICA or EOG regression, offline only | source_code/evaluation/prefilter_checks.py (`blink_*` keys in config/session.yaml) |
 | EMG onset | envelope > rest mean + 3 SD for ≥ 50 ms | Mark movement onset | source_code/coupling/onset_latency.py |
@@ -848,9 +994,10 @@ Mode: One piece of work
 | EEG fallback | session-1 EEG flexion-vs-extension accuracy < 0.60 | EEG gives rest vs movement only; P_EEG(move) split by the EMG ratio | source_code/fusion/fused_decision.py |
 | Decision | always | argmax P_fused, then 3-decision majority vote | source_code/fusion/ |
 | Countdown | slope > 0 | Show reps to high = (0.66 − f) / slope | source_code/fatigue/fatigue_prediction.py |
-| Rest alert | fatigue level = high | Alert on twin and dashboard | source_code/twin/alerts.py |
-| Stop the fatigue block | Borg ≥ 8 (7 is high but acceptable), participant request, or pain | End the block | protocol |
-| Latency | end-to-end > 500 ms | Log and flag the run | source_code/twin/realtime_pipeline.py |
+| Rest alert | fatigue level = high | Banner "High fatigue: plan a rest" and the arm in the fatigue colour; operator dashboard only, never on the subject screen | source_code/twin/alerts.py |
+| Overexertion alert (Sponsor, 2026-12-24) | f ≥ 0.75 in 3 fatigue windows in a row (1.5 s), or Borg ≥ 8 | Red pop-up until acknowledged, at most once per set; operator dashboard only. 0.75 is provisional: re-check at M6 ([A46](Documentation/ASSUMPTIONS.md#a46), SPONSOR_TODO item 16) | source_code/twin/alerts.py |
+| Stop the fatigue block | Borg ≥ 8 (7 is high but acceptable), participant request, or pain | End the block and start recovery: automatic at Borg ≥ 8, otherwise the operator presses **End block** | source_code/twin/session_flow.py |
+| Latency | system delay > 500 ms (filters, vote, computing, wireless, screen) | Log and flag the run; always report the full reaction time, window filling included, beside it | source_code/twin/realtime_pipeline.py |
 | Leakage guard | any test window used in training or scaling | Fail the test | source_code/evaluation/time_ordered_split.py |
 
 ## 10. Sliding windows
@@ -863,7 +1010,7 @@ Mode: One piece of work
 | Fatigue features | 1 s | 0.5 s (50%) | Stable spectra (Welch, 256-sample segments) |
 | Spectral phase | mid-flexion of each repetition | per repetition | Joint angle shifts MNF/MDF (A4) |
 | Fatigue display | majority of last 3 fatigue windows | 0.5 s | Steady level on screen |
-| End-to-end | < 500 ms | | Live requirement |
+| System delay | < 500 ms | | Live requirement; the full reaction time (window filling adds about 250 ms) is always reported beside it |
 
 ## 11. Experiment protocol and constants
 
@@ -872,21 +1019,21 @@ Mode: One piece of work
 2. LSL replay of Biomed_SPC, Kueper, and later own files at real speed.
 3. Live lab sessions over LSL.
 
-**Stack:** Python 3.11+, numpy, scipy, mne, own CSP/FBCSP code, scikit-learn, pylsl, SQLite, pytest. Dashboard: PySide6 + pyqtgraph (open decision).
+**Stack:** Python 3.11+, numpy, scipy, mne, own CSP/FBCSP code, scikit-learn, pylsl, SQLite, pytest. Operator dashboard and subject screen: PySide6 + pyqtgraph (Sponsor, 2026-12-24).
 
 **Session protocol**
-1. Fit the electrodes; EEG impedance < 10 kΩ.
+1. Fit the electrodes and put gel into each EEG electrode; check impedance on the device calibration page (flow 7.8, page 2; limits in section 9). Then the instruction video and 3 practice cues.
 2. 90 s of rest as the baseline.
 3. Calibration: about 40 cued trials of rest / flexion / extension, with random rest lengths. This trains both decoders and gives the fresh baselines.
-4. Fatigue block: sets of 10 repetitions at metronome pace, Borg CR-10 after each set. Borg 7 counts as high but the block continues; stop at Borg ≥ 8, at the participant's request, or on any pain.
+4. Fatigue block: sets of 10 repetitions at metronome pace, back to back, Borg CR-10 after each set; about 10 sets, with a break after every 10 (flow 7.8). Borg 7 counts as high but the block continues; stop at Borg ≥ 8, at the participant's request, or on any pain.
 5. Recovery block: rest for 1, 2 and 5 min, each followed by a 5-repetition test set.
-6. Session 1 trains the fatigue k-NN and checks the cut-offs and α; sessions 2–3 are the test. Participants: 10–20 healthy adults, 2–3 sessions on different days.
+6. Main fatigue test: train the k-NN on the other participants (both loads) and test on the one left out (Sponsor, 2026-12-27). Half the participants start with no load, half with 1.5 kg. A block also ends at `live_set_max_count` sets (config/session.yaml), so a no-load session ends even without high fatigue. Participants: 10–20 healthy adults, 2 sessions each on the same day, at least 3 hours apart, one with no load and one with 1.5 kg; the time of day may differ between participants (Sponsor, 2026-12-27).
 
 **Always kept constant**
-- **Load:** the same weight. **Pace:** a metronome, fixed per set.
+- **Load:** the same within a session (no load or 1.5 kg). **Pace:** a metronome, fixed per set.
 - **Posture:** upper arm supported; horizontal-plane movement or resistance both ways, so the triceps works in extension. **Range of motion:** the same in every set.
-- **Electrodes:** sites marked on the skin and reused on later days. **Arm:** the same arm every session.
-- **Participant state:** no arm exercise on the day.
+- **Electrodes:** sites marked on the skin and reused in the second session. **Arm:** the same arm every session.
+- **Participant state:** no other arm exercise on the day.
 - **Instructions:** the same Borg wording each time.
 - **Processing settings:** sampling rates, filters and windows never change.
 - **Model settings:** k, the cut-offs and the α coefficients are fixed after session 1 and never tuned on test sessions.
@@ -902,7 +1049,9 @@ FYP_V2/
   Documentation/AGENT_ROLES.md  locked agent prompts (P1)
   Documentation/LOGS.md         change log: every file/folder change (timestamp | file | what was done | changes inside the file | connected files | by)
   Documentation/Academic Paper/ thesis writing (chapters, figures, references)
-  Documentation/References/     References.xlsx (reference list) + the papers as PDFs
+  Documentation/References/     evidence registry: sources.jsonl, evidence.jsonl, reviews.jsonl, checklists/; pages made from it: EVIDENCE.md, TO_REVIEW.md; References.xlsx (thesis list, filled later); full_text/ and PDFs stay out of git
+  .claude/agents/research-eeg/  six EEG research agents (AGENT_ROLES.md section 8)
+  .claude/skills/               research (runs a swarm), evidence-registry (evidence rules, evidence.py)
   .gitignore                    keeps recordings/, raw-data files, .venv/, caches and secrets out of git
   pyproject.toml                pytest settings
   requirements.txt              pinned stack
@@ -910,11 +1059,11 @@ FYP_V2/
   config/simulator.yaml         simulator-only numbers (test data; Sponsor-approved at M1 G1)
   config/simulator_model.npz    simulator signals fitted to public data (statistics only, no raw signals; A27, A28)
   source_code/common/                   config_loader.py, notch_filter.py, bandpass_filter.py, sliding_windows.py, feature_scaling.py
-  source_code/acquisition/              lsl_eeg_stream.py, lsl_emg_stream.py, lsl_markers.py, file_replay.py
+  source_code/acquisition/              lsl_eeg_stream.py, lsl_emg_stream.py, lsl_markers.py, file_replay.py, eeg_impedance.py (M9)
   source_code/datasets/                 session_recording.py, biomed_spc_loader.py, kueper_loader.py
   source_code/datasets/simulator/       simulator_config.py, fatigue_curve.py, simulator_model.py, fit_simulator_model.py, emg_simulator.py, eeg_simulator.py, simulate_session.py
   source_code/eeg/prefilter/            eeg_prefilter.py, common_average_reference.py, artefact_flags.py
-  source_code/eeg/fbcsp/                filter_bank.py, csp_spatial_filters.py, log_variance_features.py, mutual_info_selection.py
+  source_code/eeg/fbcsp/                filter_bank.py, csp_spatial_filters.py, log_variance_features.py, mutual_info_selection.py, fbcsp_model.py (joins the steps per class)
   source_code/eeg/erd/                  erd_band_power.py
   source_code/eeg/classifier/           eeg_svm_one_vs_rest.py
   source_code/emg/prefilter/            emg_prefilter.py
@@ -924,11 +1073,11 @@ FYP_V2/
   source_code/fatigue/                  baseline_ratio.py, borg_labels.py, knn_fatigue_score.py, fatigue_levels.py, fatigue_prediction.py
   source_code/fusion/                   fusion_weight.py, fused_decision.py, majority_vote.py
   source_code/coupling/                 onset_latency.py
-  source_code/evaluation/               time_ordered_split.py, classification_metrics.py, dominance_by_level.py, statistics_tests.py, prefilter_checks.py (M2)
-  source_code/twin/                     realtime_pipeline.py, twin_view.py, operator_dashboard.py, alerts.py
+  source_code/evaluation/               time_ordered_split.py, classification_metrics.py, dominance_by_level.py, statistics_tests.py, prefilter_checks.py (M2), eeg_feature_checks.py, eeg_feature_figures.py, fbcsp_parameter_sweep.py (M4)
+  source_code/twin/                     realtime_pipeline.py, twin_view.py, operator_dashboard.py, signal_traces_view.py, fatigue_view.py, brain_map_view.py, dashboard_style.py, subject_screen.py, alerts.py, session_flow.py, device_calibration.py
   source_code/report/                   session_database.py, lifetime_report.py, llm_provider.py, number_checker.py
-  apps/                         run_offline.py, run_replay.py, run_live.py
-  tests/                        mirrors source_code/ (one test file per module), plus repo-level tests test_session_yaml.py, test_repository_layout.py
+  apps/                         run_offline.py, run_replay.py, run_live.py, preview_subject_screen.py (try the subject window without devices), preview_operator_dashboard.py (the operator screen with sample values)
+  tests/                        mirrors source_code/ (one test file per module), plus repo-level tests test_session_yaml.py, test_repository_layout.py, research/ (evidence registry and agents) and end_to_end/ (whole-app tests, M9)
   recordings/                   raw data, git-ignored; participants coded P01, P02, ...
   source_code/<folder>/results/         per stage: <NN_stage>/<data source>/ before/after plots, summary.md, config_used.yaml (no top-level results/)
   remotion/                     stretch: guide video
@@ -943,16 +1092,17 @@ Each milestone runs the five phases of P1 (Identify → Design → Validate → 
 | M1 | Data | source_code/datasets/, source_code/datasets/simulator/, source_code/acquisition/file_replay.py | Acquisition Engineer, Signal QA Engineer, Evaluation Scientist | Simulator stores known F; loaders return the 16 chosen EEG sites and labelled trials; replay marker timing within 1 sample | Round-trip through SessionRecording |
 | M2 | Pre-processing | source_code/common/, source_code/eeg/prefilter/, source_code/emg/prefilter/ | Acquisition Engineer (source_code/common/ first), then EEG Engineer ∥ EMG Engineer, Signal QA Engineer, Evaluation Scientist | 50 Hz sine attenuated ≥ 30 dB; in-band sine within 1 dB; correct window count and overlap; artefact flags fire on synthetic blinks | Tests pass |
 | M3 | EMG features | source_code/emg/activity_features/, source_code/emg/fatigue_features/ | EMG Engineer, Signal QA Engineer, Evaluation Scientist | RMS of a sine = A/√2; MNF/MDF of a pure tone = that tone; co-activation ≈ 1 / 0 on synthetic flex / ext; MDF slope recovers a known trend | Tests pass |
-| M4 | EEG features | source_code/eeg/fbcsp/, source_code/eeg/erd/ | EEG Engineer (can run ∥ M3), Signal QA Engineer, Evaluation Scientist | CSP separates simulated classes > 90%; ERD sign correct; selected features = 8 | Tests pass |
-| M5 | Decoders | source_code/eeg/classifier/, source_code/emg/classifier/ | EEG Engineer ∥ EMG Engineer, Signal QA Engineer, Evaluation Scientist | Probabilities sum to 1; simulator accuracy above chance; Biomed_SPC flexion vs extension (development check) | Both decoders train and predict through one interface |
+| M4 | EEG features | source_code/eeg/fbcsp/, source_code/eeg/erd/ | EEG Engineer (can run ∥ M3), Signal QA Engineer, Evaluation Scientist | CSP separates a simple test signal with a known, strong pattern > 90% (proves the code, not the method; Sponsor, 2026-12-26); ERD sign correct; selected features = 8 | Tests pass |
+| M5 | Decoders | source_code/eeg/classifier/, source_code/emg/classifier/ | EEG Engineer ∥ EMG Engineer, Signal QA Engineer, Evaluation Scientist | Probabilities sum to 1; simulator accuracy above chance; flexion vs extension on real people judged against the 60% target of A20 (Biomed_SPC as development check, own session 1 decides) | Both decoders train and predict through one interface |
 | M6 | Fatigue branch | source_code/fatigue/, source_code/common/feature_scaling.py | Fatigue & Fusion Engineer, Signal QA Engineer, Evaluation Scientist | Reproduces the calculation example (f = 0.359, α = 0.415); simulator Spearman(f, true F) > 0.8; levels and countdown correct | Tests pass; no test data in training or scaling |
-| M7 | Fusion and decision | source_code/fusion/ | Fatigue & Fusion Engineer, Signal QA Engineer, Evaluation Scientist | Worked example (0.079, 0.692, 0.229); fallback triggers below 0.60; vote correct | Tests pass |
+| M7 | Fusion and decision | source_code/fusion/ | Fatigue & Fusion Engineer, Signal QA Engineer, Evaluation Scientist | Worked example (0.079, 0.692, 0.229); fallback triggers below 0.60; vote correct; methods A and B (7.7) both run on the same windows | Tests pass; A and B accuracy reported side by side |
 | M8 | Evaluation and latency | source_code/evaluation/, source_code/coupling/ | Evaluation Scientist (build), Signal QA Engineer, Real-time Test Engineer | Metrics match scikit-learn; permutation on random labels p > 0.05; leakage guard fails on overlap; onset latency recovers a simulated delay | `apps/run_offline.py` writes all result tables |
-| M9 | Real-time pipeline, twin, dashboard | source_code/twin/, apps/run_replay.py, apps/run_live.py | Twin Engineer, Signal QA Engineer, Real-time Test Engineer, Evaluation Scientist | Replay of a full simulated session with latency < 500 ms, logged | Twin and dashboard run on replay |
+| M9a | Operator dashboard on replay, with stand-in results (started early, Sponsor 2026-12-24) | source_code/acquisition/ (lsl_eeg_stream.py, lsl_emg_stream.py, lsl_markers.py), source_code/eeg/erd/erd_band_power.py, source_code/twin/ (realtime_pipeline.py, alerts.py, operator_dashboard.py and its panels), apps/run_replay.py | Acquisition Engineer, EEG Engineer, Twin Engineer, Interface Design Reviewer, Signal QA Engineer, Real-time Test Engineer, Evaluation Scientist | Default simulated session gives exactly one banner (08:08) and one pop-up (09:14, set 8), ± 1 s; test bursts name the right muscle; sample to screen: 95th percentile < 500 ms over the full session, no sample lost | The view `live` runs on replay, and the Sponsor accepts the screenshots next to the design |
+| M9b | Live pipeline, twin, remaining operator views, subject screen | source_code/twin/, source_code/acquisition/eeg_impedance.py, apps/run_replay.py, apps/run_live.py | Twin Engineer, Interface Design Reviewer, Signal QA Engineer, Real-time Test Engineer, Evaluation Scientist | Replay of a full simulated session with latency < 500 ms, logged; each subject-screen cue has its marker; fatigue results never appear on the subject screen | Twin, dashboard and the 10-page subject screen run on replay |
 | M10 | Database and lifetime report | source_code/report/ | Twin Engineer, Signal QA Engineer, Evaluation Scientist | Report regenerates identically from the database; checker rejects an altered number | Report produced from the database |
 | S1–S4 | Stretch (after M10) | Training sequence (S1), Remotion video (S2), feedback report (S3), camera rep counting (S4) | as needed | per item | User approves each one |
 
-**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)); reopened 2026-12-22: simulator signals now fitted to real people (revised REQ-M1-03/-04 accepted by the Sponsor). M2 done 2026-12-22 (331 tests pass; 10 of 10 requirements met, accepted by the Sponsor, [M2 report](source_code/evaluation/results/02_prefilter/M2_report.md)). M3–M10 and S1–S4 open.
+**Status:** M0 done 2026-12-20 (132 tests pass). M1 done 2026-12-21 (255 tests pass; all 9 requirements met, [M1 report](source_code/datasets/results/01_data/M1_report.md)); reopened 2026-12-22: simulator signals now fitted to real people (revised REQ-M1-03/-04 accepted by the Sponsor). M2 done 2026-12-22 (331 tests pass; 10 of 10 requirements met, accepted by the Sponsor, [M2 report](source_code/evaluation/results/02_prefilter/M2_report.md)). M9 started early 2026-12-24 at the Sponsor's request: the subject journey, the impedance colour logic and the subject window (plain look, design to follow) are built; the operator dashboard (M9a) has its content fixed in 7.8 and goes to Claude Design next, no code yet. M4 built 2026-12-27: 9 of 9 requirements met on development checks ([results](source_code/evaluation/results/04_eeg_features/)); stays open until EEG-Q01 is answered and the filter order is decided (SPONSOR_TODO item 20). M3, M5–M10 and S1–S4 open.
 
 ## 14. Validation check per stage
 
@@ -960,11 +1110,11 @@ Each milestone runs the five phases of P1 (Identify → Design → Validate → 
 |---|---|
 | 7.2 Acquisition | Replayed markers line up with samples within 1 sample; rate and channel checks fire |
 | 7.3 EEG pre-filter | 50 Hz removed (≥ 30 dB); 10 Hz sine kept (within 1 dB); CAR gives zero mean across channels; flags on synthetic artefacts |
-| 7.4 EEG decoder | CSP eigenvalues sorted and filters normalised; simulated classes separated; probabilities sum to 1 |
+| 7.4 EEG decoder | CSP eigenvalues sorted and filters normalised; a simple test signal with a known, strong pattern separated > 90%; probabilities sum to 1 |
 | 7.5 EMG decoder | Feature formulas match hand values; probabilities sum to 1; rule-based baseline correct on synthetic signals |
 | 7.6 Fatigue branch | Calculation example reproduced exactly; f rises with simulated F; Borg mapping correct |
 | 7.7 Fusion | Worked example reproduced; α in [0.2, 0.8]; fallback path tested |
-| 7.8 Twin | End-to-end latency < 500 ms on replay |
+| 7.8 Twin | End-to-end latency < 500 ms on replay; one marker per cue shown; impedance colours correct at the limits; Borg 8 leads to recovery |
 | 7.9 Report | Database round-trip; number checker blocks mismatches |
 | 7.10 Evaluation | No overlap between train and test; metrics equal scikit-learn |
 
@@ -974,14 +1124,14 @@ All assumptions (A1–A25), each with a link to the file or folder that depends 
 ## 16. Limitations
 1. No public dataset has fatigue labels. Until own data exists, the fatigue branch, α fusion and deliverables 2–5 are checked on the simulator only.
 2. Neither public dataset matches the full setup: Biomed_SPC has no triceps, and Kueper movements are driven by an orthosis.
-3. Small sample (10–20 people, 2–3 sessions): statistics are preliminary.
+3. Small sample (10–20 people, 2 sessions): statistics are preliminary.
 4. Healthy adults only.
 5. Borg is subjective, and the band-to-label mapping is this project's own choice.
 6. The base paper is weak: n = 5; a 200 Hz armband with a 150 Hz filter edge it cannot capture; inconsistent accuracy figures; α coefficients fitted to its own data.
 7. α is set by formula, so dominance is built in; deliverable 2 uses the separate per-level test.
 8. EEG flexion vs extension may be near chance; at high fatigue α = 0.8 could lower fused accuracy (fallback rule).
-9. The 500 ms EEG window adds lag.
-10. k-NN needs one labelled session per person (cold start), and accuracy may drift between days.
+9. The 500 ms EEG window adds about 250 ms of lag. This is outside the 500 ms system limit, so the full reaction time is always reported beside it.
+10. k-NN needs one labelled session per person (cold start), and accuracy may drift between sessions. The two sessions differ in load and time of day, and fatigue may carry over from the first to the second.
 11. The ERD–fatigue link is the project's hypothesis; no confirmed source yet.
 12. Spectral features also depend on joint angle, so windows must be phase-locked.
 13. Hardware models are open and ethics approval may be late.
@@ -993,8 +1143,9 @@ Stop and ask the user before deciding any of these.
 | Decision | Default allowed in tests and simulation only |
 |---|---|
 | EMG device model (must reach ≥ 1000 Hz, LSL output) | Simulated EMG at 1000 Hz |
-| Confirm g.Nautilus PRO specs (500 Hz, DIGITAL IN, LSL app) against the manual | 500 Hz |
-| Dashboard framework: PySide6 + pyqtgraph or Streamlit | PySide6 + pyqtgraph |
+| Confirm g.Nautilus PRO specs (500 Hz, LSL app) against the manual; model and DIGITAL IN confirmed from the label | 500 Hz |
+| EEG impedance colour limits from the g.tec manual or software (A43) | Green ≤ 10 kΩ, yellow ≤ 20 kΩ, red above |
+| Access to the g.NEEDaccess SDK, to read impedance in our program | Simulated impedance values |
 | Cloud LLM provider (prototype) and local model (final) | None until M10 |
 | Movement posture: horizontal plane or two-way resistance | Horizontal plane |
 | Number of participants and sessions | 10 participants × 3 sessions in simulation |
