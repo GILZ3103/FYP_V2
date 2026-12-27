@@ -32,7 +32,7 @@ def make_base_eeg_uv(sample_count=SAMPLE_COUNT):
 
 def test_eeg_chain_equals_parts_called_by_hand():
     eeg_uv = make_base_eeg_uv()
-    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="zero_phase")
     notched_uv = notch_filter_zero_phase(
         eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG["notch_freq_hz"], SESSION_CONFIG["notch_quality_factor"]
     )
@@ -56,7 +56,7 @@ def test_eeg_chain_equals_parts_called_by_hand():
 def test_eeg_flags_read_filtered_signal():
     eeg_uv = make_base_eeg_uv() + 500.0
     eeg_uv[FC3_ROW] += 150 * np.sin(2 * np.pi * 50 * np.arange(SAMPLE_COUNT) / SAMPLING_RATE_HZ)
-    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="zero_phase")
     assert result.artefact_flags.window_is_flagged.sum() == 0
 
 
@@ -65,7 +65,7 @@ def test_eeg_chain_drops_flagged_windows():
     burst_samples = slice(int(5.0 * SAMPLING_RATE_HZ), int(5.2 * SAMPLING_RATE_HZ))
     burst_time_s = np.arange(burst_samples.stop - burst_samples.start) / SAMPLING_RATE_HZ
     eeg_uv[FC3_ROW, burst_samples] += 200 * np.sin(2 * np.pi * 20 * burst_time_s)
-    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="zero_phase")
     flags = result.artefact_flags.window_is_flagged
     window_length_s = SESSION_CONFIG["eeg_window_length_s"]
     all_end_times_s = np.arange(len(flags)) * SESSION_CONFIG["activity_step_s"] + window_length_s
@@ -80,7 +80,7 @@ def test_eeg_chain_drops_flagged_windows():
 def test_eeg_chain_flags_flat_channel_before_car():
     eeg_uv = make_base_eeg_uv()
     eeg_uv[CP4_ROW] = 0.0
-    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="zero_phase")
     assert result.artefact_flags.flat_channel_mask[:, CP4_ROW].all()
     assert result.artefact_flags.window_is_flagged.all()
     assert len(result.artefact_flags.window_is_flagged) == 77
@@ -89,24 +89,24 @@ def test_eeg_chain_flags_flat_channel_before_car():
 
 def test_eeg_chunk_chain_equals_one_pass():
     eeg_uv = make_base_eeg_uv()
-    one_pass_uv, _ = filter_eeg_chunk(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+    one_pass_uv, _, _ = filter_eeg_chunk(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
     chunk_sizes = [1, 7, 62, 63, 500]
     chunk_edges = np.cumsum([0] + chunk_sizes + [SAMPLE_COUNT - sum(chunk_sizes)])
     chain_state = None
     pieces_uv = []
     for start, stop in zip(chunk_edges[:-1], chunk_edges[1:]):
-        piece_uv, chain_state = filter_eeg_chunk(eeg_uv[:, start:stop], SAMPLING_RATE_HZ, SESSION_CONFIG, chain_state)
+        piece_uv, chain_state, _ = filter_eeg_chunk(eeg_uv[:, start:stop], SAMPLING_RATE_HZ, SESSION_CONFIG, chain_state)
         pieces_uv.append(piece_uv)
     np.testing.assert_allclose(np.concatenate(pieces_uv, axis=1), one_pass_uv, atol=1e-9)
 
 
 def test_eeg_chain_rejects_bad_input():
     with pytest.raises(ValueError):
-        filter_eeg_recording(make_base_eeg_uv()[:15], SAMPLING_RATE_HZ, SESSION_CONFIG)
+        filter_eeg_recording(make_base_eeg_uv()[:15], SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="zero_phase")
     eeg_uv = make_base_eeg_uv()
     eeg_uv[3, 100] = np.nan
     with pytest.raises(ValueError):
-        filter_eeg_recording(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+        filter_eeg_recording(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="zero_phase")
     with pytest.raises(ValueError):
         filter_eeg_chunk(make_base_eeg_uv(250), 250, SESSION_CONFIG)
 
@@ -117,8 +117,8 @@ def test_eeg_250hz_input_is_converted_to_500hz():
         eeg_uv[FC3_ROW] = 50 * np.sin(2 * np.pi * 10 * np.arange(10 * rate_hz) / rate_hz)
         return eeg_uv
 
-    _, referenced_250_uv = filter_eeg_recording(one_channel_sine_uv(250), 250, SESSION_CONFIG)
-    _, referenced_500_uv = filter_eeg_recording(one_channel_sine_uv(500), 500, SESSION_CONFIG)
+    _, referenced_250_uv = filter_eeg_recording(one_channel_sine_uv(250), 250, SESSION_CONFIG, filter_mode="zero_phase")
+    _, referenced_500_uv = filter_eeg_recording(one_channel_sine_uv(500), 500, SESSION_CONFIG, filter_mode="zero_phase")
     assert referenced_250_uv.shape[1] == referenced_500_uv.shape[1] == 5000
     inner = slice(1 * SAMPLING_RATE_HZ, 9 * SAMPLING_RATE_HZ)
     assert np.abs(referenced_250_uv[:, inner] - referenced_500_uv[:, inner]).max() < 0.01 * 50
@@ -126,15 +126,39 @@ def test_eeg_250hz_input_is_converted_to_500hz():
     # shows up as flagged windows). Noise keeps the channels from being flat.
     offset_uv = np.linspace(0.0, 17000.0, len(CHANNEL_NAMES))[:, None]
     noise_uv = np.random.default_rng(0).normal(0.0, 5.0, (len(CHANNEL_NAMES), 2500))
-    result = prefilter_eeg_windows(one_channel_sine_uv(250) + noise_uv + offset_uv, 250.0, SESSION_CONFIG)
+    result = prefilter_eeg_windows(one_channel_sine_uv(250) + noise_uv + offset_uv, 250.0, SESSION_CONFIG, filter_mode="zero_phase")
     assert not result.artefact_flags.window_is_flagged.any()
     assert result.windows_uv.shape == (77, 16, 250)
 
 
 def test_erd_purpose_uses_fatigue_windows():
     eeg_uv = make_base_eeg_uv(10 * SAMPLING_RATE_HZ)
-    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, window_purpose="erd")
+    result = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, window_purpose="erd", filter_mode="zero_phase")
     assert len(result.artefact_flags.window_is_flagged) == 19
     assert result.windows_uv.shape[1:] == (16, 500)
     with pytest.raises(ValueError):
-        prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, window_purpose="other")
+        prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, window_purpose="other", filter_mode="zero_phase")
+
+
+def test_causal_recording_equals_chunk_chain_and_returns_band_passed():
+    """REQ-M4-01: the default (causal) recording chain is the live chain; the third value is before the reference."""
+    eeg_uv = make_base_eeg_uv()
+    bandpassed_uv, referenced_uv = filter_eeg_recording(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+    chunk_referenced_uv, _, chunk_bandpassed_uv = filter_eeg_chunk(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+    np.testing.assert_array_equal(referenced_uv, chunk_referenced_uv)
+    np.testing.assert_array_equal(bandpassed_uv, chunk_bandpassed_uv)
+    np.testing.assert_array_equal(referenced_uv, apply_common_average_reference(bandpassed_uv))
+
+
+def test_causal_windows_skip_the_settling_time_and_unknown_mode_raises():
+    """REQ-M4-02: causal windows start at 1.5 s or later (A50); zero-phase keeps all; other modes raise."""
+    eeg_uv = make_base_eeg_uv()
+    causal = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG)
+    assert causal.window_end_times_s[0] == pytest.approx(2.0)
+    assert len(causal.artefact_flags.window_is_flagged) == 65
+    zero_phase = prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="zero_phase")
+    assert len(zero_phase.artefact_flags.window_is_flagged) == 77
+    with pytest.raises(ValueError):
+        filter_eeg_recording(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="acausal")
+    with pytest.raises(ValueError):
+        prefilter_eeg_windows(eeg_uv, SAMPLING_RATE_HZ, SESSION_CONFIG, filter_mode="acausal")

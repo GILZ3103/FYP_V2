@@ -13,7 +13,7 @@ notch_freq_hz: 50                # §8
 notch_quality_factor: 30         # §8
 eeg_bandpass_freq_hz: [4, 40]    # §8
 emg_bandpass_freq_hz: [20, 450]  # §8; ASSUMPTION A07 → Documentation/ASSUMPTIONS.md#a07
-filter_order: 4                  # §8
+filter_order: 4                  # §8; pre-filters only (the filter bank has its own key)
 
 # EEG artefact flags (flow 7.3; §9 "Artefact")
 eeg_flat_sd_uv: 0.5              # §8; ASSUMPTION A06 → Documentation/ASSUMPTIONS.md#a06
@@ -30,6 +30,10 @@ fatigue_step_s: 0.5              # §8, §10
 fbcsp_bands_freq_hz: [[4, 8], [8, 12], [12, 16], [16, 20], [20, 24], [24, 28], [28, 32], [32, 36], [36, 40]]  # §8
 csp_filters_per_end: 2           # §8
 selected_feature_count: 8        # §8
+fbcsp_filter_order: 4            # §8; order 2 is compared on the same data; ASSUMPTION A50 → Documentation/ASSUMPTIONS.md#a50
+fbcsp_random_seed: 20261226      # §8; feature ranking
+fbcsp_min_trials_per_class: 10   # §8; ASSUMPTION A50 → Documentation/ASSUMPTIONS.md#a50
+erd_band_freq_hz: [8, 30]        # §8; mu/beta band for ERD (source_code/eeg/erd/)
 
 # Fatigue branch (flow 7.6)
 knn_neighbour_count: 5           # §8; ASSUMPTION A11 → Documentation/ASSUMPTIONS.md#a11
@@ -51,7 +55,7 @@ erd_onset_drop_fraction: 0.30    # §8, §9; ASSUMPTION A08 → Documentation/AS
 # Protocol and live limits (§9, §11)
 impedance_max_kohm: 10           # §8, §9, §11; ASSUMPTION A03 → Documentation/ASSUMPTIONS.md#a03
 borg_stop_rating: 8              # §8, §9, §11; Borg 7 = high but acceptable, stop at 8 (Sponsor, M1); ASSUMPTION A14 → Documentation/ASSUMPTIONS.md#a14
-max_latency_ms: 500              # §8, §9, §10; ASSUMPTION A22 → Documentation/ASSUMPTIONS.md#a22
+max_latency_ms: 500              # §8, §9, §10; system delay only, window filling reported beside it; ASSUMPTION A22 → Documentation/ASSUMPTIONS.md#a22
 
 # ── MASTERPLAN section 9: conditions, thresholds and decision rules ──────────
 emg_min_sampling_rate_hz: 1000             # §9 "EMG rate check"; ASSUMPTION A07 → Documentation/ASSUMPTIONS.md#a07
@@ -90,3 +94,17 @@ blink_peak_mad_multiplier: 5               # D8; peak height above the median, i
 blink_min_separation_s: 0.3                # D8
 blink_epoch_s: [-0.5, 0.5]                 # D8; around each blink peak
 blink_leak_max_ratio: 0.10                 # D7; pass mark per site; ASSUMPTION A40 → Documentation/ASSUMPTIONS.md#a40
+
+# ── M9 subject screen (MASTERPLAN flow 7.8) ──────────────────────────────────
+# PRESUMED values, to be confirmed by the Sponsor → Documentation/SPONSOR_TODO.md items 8 and 11
+impedance_moderate_max_kohm: 20            # item 8; yellow limit; ASSUMPTION A43 → Documentation/ASSUMPTIONS.md#a43
+practice_cue_count: 3                      # item 11; practice after the video, not data
+skip_video_from_session_number: 2          # item 11; first visit must watch the video
+start_countdown_duration_s: 3              # item 11; 3-2-1 after the spacebar; ASSUMPTION A44 → Documentation/ASSUMPTIONS.md#a44
+live_calibration_rest_range_s: [2.0, 4.0]  # item 11; A44; same as config/simulator.yaml, like the next three
+live_calibration_cue_duration_s: 3.0       # item 11; A44
+live_flexion_phase_duration_s: 1.0         # item 11; A44; metronome pace
+live_extension_phase_duration_s: 1.0       # item 11; A44
+live_inter_set_rest_duration_s: 3.0        # item 11; A44; "+" cue after the fatigue form, then the next set starts by itself
+live_sets_per_block: 10                    # item 11; break after this many sets, spacebar restarts (Sponsor 2026-12-24: 10-20)
+live_set_max_count: 20                     # item 11; safety guard if Borg never reaches borg_stop_rating

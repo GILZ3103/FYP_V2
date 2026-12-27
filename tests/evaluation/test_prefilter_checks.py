@@ -58,7 +58,7 @@ def test_blink_leak_ratio_matches_hand_value(session_config):
 
     # Step 3: the check gives the same numbers.
     epoch_s, blink_times_s = session_config["blink_epoch_s"], blink_samples / EYE_RATE_HZ
-    referenced_uv = filter_eeg_recording(eeg_uv, EYE_RATE_HZ, session_config)[1]
+    referenced_uv = filter_eeg_recording(eeg_uv, EYE_RATE_HZ, session_config, filter_mode="zero_phase")[1]
     ratios = blink_leak_ratio(
         cut_epochs(referenced_uv, session_config["eeg_sampling_rate_hz"], blink_times_s, epoch_s),
         cut_epochs(eye_filtered_uv[None, :], EYE_RATE_HZ, blink_times_s, epoch_s), epoch_s,

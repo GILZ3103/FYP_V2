@@ -8,7 +8,7 @@ import pytest
 
 from source_code.common.config_loader import load_session_config
 
-# MASTERPLAN section 8, every row with "Set by" = config (32 keys).
+# MASTERPLAN section 8, every row with "Set by" = config (36 keys).
 SECTION_8_CONFIG_VALUES = {
     "eeg_sampling_rate_hz": 500,
     "emg_sampling_rate_hz": 1000,
@@ -34,6 +34,10 @@ SECTION_8_CONFIG_VALUES = {
     ],
     "csp_filters_per_end": 2,
     "selected_feature_count": 8,
+    "fbcsp_filter_order": 4,
+    "fbcsp_random_seed": 20261226,
+    "fbcsp_min_trials_per_class": 10,
+    "erd_band_freq_hz": [8, 30],
     "knn_neighbour_count": 5,
     "distance_epsilon": 0.01,
     "level_cutoff_low": 0.33,
@@ -84,6 +88,21 @@ BLINK_CHECK_VALUES = {
     "blink_leak_max_ratio": 0.10,
 }
 
+# M9 subject screen (11 keys; presumed values, SPONSOR_TODO items 8 and 11).
+SUBJECT_SCREEN_VALUES = {
+    "impedance_moderate_max_kohm": 20,
+    "practice_cue_count": 3,
+    "skip_video_from_session_number": 2,
+    "start_countdown_duration_s": 3,
+    "live_calibration_rest_range_s": [2.0, 4.0],
+    "live_calibration_cue_duration_s": 3.0,
+    "live_flexion_phase_duration_s": 1.0,
+    "live_extension_phase_duration_s": 1.0,
+    "live_inter_set_rest_duration_s": 3.0,
+    "live_sets_per_block": 10,
+    "live_set_max_count": 20,
+}
+
 
 @pytest.fixture(scope="module")
 def session_config():
@@ -112,8 +131,15 @@ def test_every_blink_check_key_has_its_value(session_config, config_key):
     assert session_config[config_key] == BLINK_CHECK_VALUES[config_key]
 
 
+@pytest.mark.parametrize("config_key", list(SUBJECT_SCREEN_VALUES))
+def test_every_subject_screen_key_has_its_value(session_config, config_key):
+    """M9 subject screen: key config_key is present with its presumed value."""
+    assert session_config[config_key] == SUBJECT_SCREEN_VALUES[config_key]
+
+
 def test_session_yaml_has_no_unlisted_keys(session_config):
-    """REQ-M0-01: session.yaml holds exactly the 32 + 20 + 5 listed keys, nothing else."""
+    """REQ-M0-01: session.yaml holds exactly the 36 + 20 + 5 + 11 listed keys, nothing else."""
     assert set(session_config) == (
         set(SECTION_8_CONFIG_VALUES) | set(SECTIONS_9_TO_11_CONSTANT_VALUES) | set(BLINK_CHECK_VALUES)
+        | set(SUBJECT_SCREEN_VALUES)
     )

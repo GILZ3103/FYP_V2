@@ -8,9 +8,14 @@ from scipy.signal import resample_poly
 
 from source_code.common.bandpass_filter import bandpass_filter_causal, bandpass_filter_zero_phase
 from source_code.common.notch_filter import notch_filter_causal, notch_filter_zero_phase
-from source_code.common.sliding_windows import cut_sliding_windows
+from source_code.common.sliding_windows import cut_sliding_windows, window_sample_count
 from source_code.eeg.prefilter.artefact_flags import EegArtefactFlags, flag_eeg_artefact_windows
 from source_code.eeg.prefilter.common_average_reference import apply_common_average_reference
+
+# Causal mode only: windows starting earlier than this after the signal start are left out (filters still settling).
+# ASSUMPTION A50 → Documentation/ASSUMPTIONS.md#a50
+FILTER_SETTLING_DISCARD_S = 1.5
+EEG_FILTER_MODES = ("causal", "zero_phase")
 
 # Window purpose -> (window length key, step key) in the session config.
 EEG_WINDOW_KEYS = {
@@ -34,14 +39,19 @@ class CleanEegWindows(NamedTuple):
     artefact_flags: EegArtefactFlags
 
 
-def filter_eeg_recording(eeg_uv, sampling_rate_hz, session_config):
-    """Offline EEG chain: convert to the target rate, zero-phase notch and band-pass, then CAR.
+def filter_eeg_recording(eeg_uv, sampling_rate_hz, session_config, filter_mode="causal"):
+    """EEG chain on a whole recording: convert to the target rate, notch and band-pass, then CAR.
 
-    Inputs: eeg_uv (n_channels, n_samples) µV, finite; sampling_rate_hz Hz; session_config dict.
+    Inputs: eeg_uv (n_channels, n_samples) µV, finite; sampling_rate_hz Hz; session_config dict;
+    filter_mode "causal" (past samples only, the live filters) or "zero_phase" (OFFLINE ONLY: uses future samples).
+    Resampling of a recording that is not at eeg_sampling_rate_hz (public data) is an offline-only step that uses
+    future samples, so the no-future-samples guarantee does not cover it.
     Output: (bandpassed_uv, referenced_uv), both (n_channels, n_samples') µV at eeg_sampling_rate_hz.
-    Raises: ValueError for non-2-D input, wrong channel count or non-finite samples.
-    Flow 7.3, stages 2-4. Assumptions: A36, A38, A42.
+    Raises: ValueError for an unknown filter_mode, non-2-D input, wrong channel count or non-finite samples.
+    Flow 7.3, stages 2-4. Assumptions: A36, A37, A38, A42.
     """
+    if filter_mode not in EEG_FILTER_MODES:
+        raise ValueError(f"filter_mode must be one of {EEG_FILTER_MODES}, got {filter_mode!r}")
     # Step 1: validate shape, channel count and finiteness.
     eeg_array = np.asarray(eeg_uv, dtype=np.float64)
     if eeg_array.ndim != 2 or eeg_array.shape[0] != len(session_config["eeg_channel_names"]):
@@ -61,7 +71,13 @@ def filter_eeg_recording(eeg_uv, sampling_rate_hz, session_config):
             eeg_array, rate_ratio.numerator, rate_ratio.denominator, axis=-1, padtype="line"
         )
 
-    # Step 3: Flow 7.3, stage 2-3: zero-phase notch, then zero-phase band-pass.
+    # Step 3a: causal mode runs the live chain on the whole recording, so training and live share one path.
+    # → filter_eeg_chunk: this file
+    if filter_mode == "causal":
+        referenced_uv, _, bandpassed_uv = filter_eeg_chunk(eeg_array, target_rate_hz, session_config)
+        return bandpassed_uv, referenced_uv
+
+    # Step 3b: Flow 7.3, stage 2-3: OFFLINE ONLY zero-phase notch, then zero-phase band-pass.
     # → notch_filter_zero_phase: source_code/common/notch_filter.py
     # → bandpass_filter_zero_phase: source_code/common/bandpass_filter.py
     notched_uv = notch_filter_zero_phase(
@@ -81,7 +97,8 @@ def filter_eeg_chunk(eeg_chunk_uv, sampling_rate_hz, session_config, chain_state
 
     Inputs: eeg_chunk_uv (n_channels, n_chunk_samples) µV; sampling_rate_hz Hz (must equal
     eeg_sampling_rate_hz); session_config dict; chain_state from the previous call or None.
-    Output: (referenced_chunk_uv µV, chain_state dict with notch_states and bandpass_states).
+    Output: (referenced_chunk_uv µV, chain_state dict with notch_states and bandpass_states,
+    bandpassed_chunk_uv µV before the average reference, for the flat-channel rule).
     Raises: ValueError for a wrong rate, channel count or non-finite samples.
     Flow 7.5, stage 3. Assumptions: A36, A37, A38.
     """
@@ -111,20 +128,20 @@ def filter_eeg_chunk(eeg_chunk_uv, sampling_rate_hz, session_config, chain_state
 
     # Step 3: CAR, then hand back the states for the next chunk.
     # → apply_common_average_reference: source_code/eeg/prefilter/common_average_reference.py
-    return apply_common_average_reference(bandpassed_uv), {
-        "notch_states": notch_states,
-        "bandpass_states": bandpass_states,
-    }
+    chain_state = {"notch_states": notch_states, "bandpass_states": bandpass_states}
+    return apply_common_average_reference(bandpassed_uv), chain_state, bandpassed_uv
 
 
-def prefilter_eeg_windows(eeg_uv, sampling_rate_hz, session_config, window_purpose="decoder", signal_start_time_s=0.0):
-    """Offline EEG chain to clean windows: filter, cut, flag, drop flagged windows.
+def prefilter_eeg_windows(eeg_uv, sampling_rate_hz, session_config, window_purpose="decoder", signal_start_time_s=0.0,
+                          filter_mode="causal"):
+    """EEG chain to clean windows: filter, cut, flag, drop flagged windows.
 
     Inputs: eeg_uv (n_channels, n_samples) µV; sampling_rate_hz Hz; session_config dict;
-    window_purpose "decoder" or "erd"; signal_start_time_s s.
+    window_purpose "decoder" or "erd"; signal_start_time_s s; filter_mode "causal" (past samples only) or
+    "zero_phase" (OFFLINE ONLY). In causal mode, windows starting before FILTER_SETTLING_DISCARD_S are left out first.
     Output: CleanEegWindows (kept windows µV, end times s, end sample indices, flags for all windows).
-    Raises: ValueError for an unknown purpose or bad input.
-    Flow 7.3, stages 2-7. Assumptions: A22, A34-A36, A38-A42.
+    Raises: ValueError for an unknown purpose, filter_mode or bad input.
+    Flow 7.3, stages 2-7. Assumptions: A22, A34-A36, A38-A42, A50.
     """
     # Step 1: look up window length and step for this purpose.
     if window_purpose not in EEG_WINDOW_KEYS:
@@ -134,13 +151,24 @@ def prefilter_eeg_windows(eeg_uv, sampling_rate_hz, session_config, window_purpo
 
     # Step 2: filter the whole recording (stages 2-4).
     # → filter_eeg_recording: this file
-    bandpassed_uv, referenced_uv = filter_eeg_recording(eeg_uv, sampling_rate_hz, session_config)
+    bandpassed_uv, referenced_uv = filter_eeg_recording(eeg_uv, sampling_rate_hz, session_config, filter_mode)
 
     # Step 3: Flow 7.3, stage 6: cut both arrays on the same grid.
     # → cut_sliding_windows: source_code/common/sliding_windows.py
     target_rate_hz = session_config["eeg_sampling_rate_hz"]
     bandpassed_windows = cut_sliding_windows(bandpassed_uv, target_rate_hz, window_length_s, step_s, signal_start_time_s)
     referenced_windows = cut_sliding_windows(referenced_uv, target_rate_hz, window_length_s, step_s, signal_start_time_s)
+
+    # Step 3b: causal filters settle first; leave those windows out before any flag is counted (A50).
+    # → window_sample_count: source_code/common/sliding_windows.py
+    if filter_mode == "causal":
+        window_samples = window_sample_count(window_length_s, target_rate_hz)
+        first_settled_sample = round(FILTER_SETTLING_DISCARD_S * target_rate_hz)
+        settled = referenced_windows.window_end_sample_indices - window_samples >= first_settled_sample
+        bandpassed_windows, referenced_windows = (
+            type(windows)(*(values[settled] for values in windows))
+            for windows in (bandpassed_windows, referenced_windows)
+        )
 
     # Step 4: Flow 7.3, stage 5: flat rule on band-passed (before CAR), amplitude rule on referenced (A39).
     # → flag_eeg_artefact_windows: source_code/eeg/prefilter/artefact_flags.py

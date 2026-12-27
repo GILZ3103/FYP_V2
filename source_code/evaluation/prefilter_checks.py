@@ -98,7 +98,7 @@ def plot_whole_run(recording, session_config, emg_unit, title, file_path, note=N
     # Step 1: filter with the real pipeline chains.
     erd_name = session_config["erd_channel_name"]
     erd_row = recording.eeg_channel_names.index(erd_name)
-    _, eeg_filtered_uv = filter_eeg_recording(recording.eeg_uv, recording.eeg_sampling_rate_hz, session_config)
+    _, eeg_filtered_uv = filter_eeg_recording(recording.eeg_uv, recording.eeg_sampling_rate_hz, session_config, filter_mode="zero_phase")
     emg_filtered = filter_emg_recording(recording.emg_uv, recording.emg_sampling_rate_hz, session_config)
     channel_rows = [(erd_name, "EEG", "µV", recording.eeg_uv[erd_row], recording.eeg_sampling_rate_hz,
                      eeg_filtered_uv[erd_row], session_config["eeg_sampling_rate_hz"], INK)]
@@ -234,7 +234,7 @@ def plot_c3_transition(recording, session_config, title, file_path):
     low_edge_hz = session_config["eeg_bandpass_freq_hz"][0]
     slow_uv = sosfiltfilt(butter(session_config["filter_order"], low_edge_hz, "lowpass", fs=raw_rate_hz, output="sos"),
                           raw_uv)
-    filtered_uv = filter_eeg_recording(recording.eeg_uv, raw_rate_hz, session_config)[1][erd_row]
+    filtered_uv = filter_eeg_recording(recording.eeg_uv, raw_rate_hz, session_config, filter_mode="zero_phase")[1][erd_row]
     panels = ((raw_uv, raw_rate_hz, "1. Raw C3 EEG (only the constant offset subtracted)"),
               (slow_uv, raw_rate_hz, f"2. Removed: the slow part below {low_edge_hz} Hz"),
               (filtered_uv, filtered_rate_hz, f"3. Kept: C3 after {filter_label('EEG', session_config)}"))
@@ -278,7 +278,7 @@ def plot_c3_power_change(session_config, file_path):
             columns, _, _ = _read_columns(DEFAULT_BIOMED_SPC_ROOT / subject / f"{subject}_EEG_{run_index:02d}.csv",
                                           session_config["eeg_channel_names"], False)
             eeg_uv, class_values = columns["signal"].T, columns["class"]
-            filtered_uv = filter_eeg_recording(eeg_uv, BIOMED_SPC_EEG_SAMPLING_RATE_HZ, session_config)[1]
+            filtered_uv = filter_eeg_recording(eeg_uv, BIOMED_SPC_EEG_SAMPLING_RATE_HZ, session_config, filter_mode="zero_phase")[1]
             cue_rows = np.flatnonzero(np.diff(class_values)) + 1
             for state, c3_uv, rate_hz in (("raw", eeg_uv[erd_row], BIOMED_SPC_EEG_SAMPLING_RATE_HZ),
                                           ("filtered", filtered_uv[erd_row], session_config["eeg_sampling_rate_hz"])):
@@ -336,7 +336,8 @@ def plot_c3_power_change(session_config, file_path):
 def write_summary(folder, title, recording, session_config, numbers, figure_names, extra_lines=(), table_lines=(),
                   note=NOTE):
     """Write summary.md (offsets before / after, dropped EEG windows, figures) and copy the config used."""
-    flags = prefilter_eeg_windows(recording.eeg_uv, recording.eeg_sampling_rate_hz, session_config).artefact_flags
+    flags = prefilter_eeg_windows(recording.eeg_uv, recording.eeg_sampling_rate_hz, session_config,
+                                  filter_mode="zero_phase").artefact_flags
     lines = [f"# Before and after filtering: {title}", "", f"{note} Made by [prefilter_checks.py](../../../prefilter_checks.py).", "",
              f"Filters used: EEG = {filter_label('EEG', session_config)}; EMG = {filter_label('EMG', session_config)}.", "",
              "| Channel | Unit | Raw mean | Raw SD | Filtered mean | Filtered SD |", "|---|---|---|---|---|---|"]
@@ -367,7 +368,7 @@ def mains_leftover_db(mains_freq_hz, session_config):
     leftover_db = {}
     for signal_name, channel_count, rate_hz, offline, live in (
         ("EEG", len(session_config["eeg_channel_names"]), session_config["eeg_sampling_rate_hz"],
-         lambda *args: filter_eeg_recording(*args)[1], filter_eeg_chunk),
+         lambda *args: filter_eeg_recording(*args, filter_mode="zero_phase")[1], filter_eeg_chunk),
         ("EMG", 1, session_config["emg_sampling_rate_hz"], filter_emg_recording, filter_emg_chunk),
     ):
         signal_uv = np.zeros((channel_count, round(30 * rate_hz)))
@@ -424,11 +425,12 @@ def simulator_numbers(recording, session_config):
     """All REQ-M2-09 numbers of one simulated recording, as a dict (keys used by run_simulator_check)."""
     # Step 1: offline chains; windows for both EEG and both EMG purposes.
     eeg_rate_hz, emg_rate_hz = recording.eeg_sampling_rate_hz, recording.emg_sampling_rate_hz
-    bandpassed_uv, referenced_uv = filter_eeg_recording(recording.eeg_uv, eeg_rate_hz, session_config)
+    bandpassed_uv, referenced_uv = filter_eeg_recording(recording.eeg_uv, eeg_rate_hz, session_config, filter_mode="zero_phase")
     emg_filtered_uv = filter_emg_recording(recording.emg_uv, emg_rate_hz, session_config)
     flagged, window_count, expected_window_count, pair_differences_s = {}, {}, {}, []
     for eeg_purpose, emg_purpose in (("decoder", "decoder"), ("erd", "fatigue")):
-        eeg_flags = prefilter_eeg_windows(recording.eeg_uv, eeg_rate_hz, session_config, eeg_purpose).artefact_flags
+        eeg_flags = prefilter_eeg_windows(recording.eeg_uv, eeg_rate_hz, session_config, eeg_purpose,
+                                          filter_mode="zero_phase").artefact_flags
         flagged[eeg_purpose] = int(eeg_flags.window_is_flagged.sum())
         end_samples = {}
         for signal_name, first_channel_uv, rate_hz, (length_key, step_key) in (
@@ -493,7 +495,7 @@ def plot_simulator_spectrum(recording, session_config, file_path):
 
     eeg_uv = add_mains(recording.eeg_uv, recording.eeg_sampling_rate_hz)
     emg_uv = add_mains(recording.emg_uv, recording.emg_sampling_rate_hz)
-    eeg_after_uv = filter_eeg_recording(eeg_uv, recording.eeg_sampling_rate_hz, session_config)[1]
+    eeg_after_uv = filter_eeg_recording(eeg_uv, recording.eeg_sampling_rate_hz, session_config, filter_mode="zero_phase")[1]
     emg_after_uv = filter_emg_recording(emg_uv, recording.emg_sampling_rate_hz, session_config)
     panels = [("C3", eeg_uv[erd_row], eeg_after_uv[erd_row], recording.eeg_sampling_rate_hz,
                session_config["eeg_bandpass_freq_hz"])]
@@ -602,19 +604,20 @@ def cut_epochs(signal_uv, sampling_rate_hz, event_times_s, epoch_s):
     return signal_uv[:, centres[:, None] + offsets].transpose(1, 0, 2)
 
 
-def blink_leak_ratio(eeg_epochs_uv, eye_epochs_uv, epoch_s):
+def blink_leak_ratio(eeg_epochs_uv, eye_epochs_uv, epoch_s, leak_window_s=LEAK_WINDOW_S):
     """Leftover blink per site: peak of the average EEG epoch over the peak of the average eye epoch.
 
     Inputs: eeg_epochs_uv (events, sites, samples); eye_epochs_uv (events, 1, samples); epoch_s (start, end).
-    Output: ratio per site. The EEG peak is searched in LEAK_WINDOW_S around the blink.
+    Output: ratio per site. The EEG peak is searched in leak_window_s around the blink.
     """
     average_uv = eeg_epochs_uv.mean(axis=0)
     time_s = epoch_s[0] + np.arange(average_uv.shape[1]) * (epoch_s[1] - epoch_s[0]) / average_uv.shape[1]
-    in_window = (time_s >= LEAK_WINDOW_S[0]) & (time_s <= LEAK_WINDOW_S[1])
+    in_window = (time_s >= leak_window_s[0]) & (time_s <= leak_window_s[1])
     return np.abs(average_uv[:, in_window]).max(axis=1) / np.abs(eye_epochs_uv.mean(axis=0)).max()
 
 
-def measure_subject_blinks(subject, session_config, random_generator):
+def measure_subject_blinks(subject, session_config, random_generator, filter_mode="zero_phase",
+                           leak_window_s=LEAK_WINDOW_S):
     """All blink numbers of one Biomed_SPC subject over BIOMED_RUNS_WITHOUT_SMR, read straight from the CSV files.
 
     Output: dict with averages (µV), ratio and null ratio per site, blink counts, seconds per class, flag counts.
@@ -635,7 +638,7 @@ def measure_subject_blinks(subject, session_config, random_generator):
         blink_times_s = blink_samples / eeg_rate_hz
 
         # Step 2: epochs around blinks, and around as many random moments without a blink (null control).
-        bandpassed_uv, referenced_uv = filter_eeg_recording(eeg_uv, eeg_rate_hz, session_config)
+        bandpassed_uv, referenced_uv = filter_eeg_recording(eeg_uv, eeg_rate_hz, session_config, filter_mode=filter_mode)
         candidates_s = random_generator.uniform(1.0, eye_uv.size / eeg_rate_hz - 1.0, 20 * blink_samples.size + 20)
         is_free = (np.abs(candidates_s[:, None] - blink_times_s[None, :]) > 2 * epoch_s[1]).all(axis=1)
         site_sds_uv.append(referenced_uv.std(axis=1))
@@ -676,8 +679,8 @@ def measure_subject_blinks(subject, session_config, random_generator):
         "blink_count": len(joined["eye"]), "eye": joined["eye"].mean(axis=0)[0],
         "raw": raw_average_uv - raw_average_uv[:, :baseline_samples].mean(axis=1, keepdims=True),
         "after": joined["after"].mean(axis=0),
-        "ratio": blink_leak_ratio(joined["after"], joined["eye"], epoch_s),
-        "null_ratio": blink_leak_ratio(joined["null"], joined["eye"], epoch_s),
+        "ratio": blink_leak_ratio(joined["after"], joined["eye"], epoch_s, leak_window_s),
+        "null_ratio": blink_leak_ratio(joined["null"], joined["eye"], epoch_s, leak_window_s),
         "rate_per_min": {name: 60 * blinks[name] / seconds[name] for name in BLINK_CLASS_NAMES},
         "blink_windows": blink_windows, "flagged_blink_windows": flagged_blink_windows,
         "cue_rate_per_min": {name: 60 * np.histogram(offsets, CUE_BINS_S)[0] / (cue_counts[name] * np.diff(CUE_BINS_S))
